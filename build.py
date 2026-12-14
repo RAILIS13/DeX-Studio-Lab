@@ -13,10 +13,14 @@ common='-- DeX Studio Lab | Offline development tools\n'+bundle(modules)
 for name,entry in [('Studio','Runtime/StudioPlugin'),('Mobile','Runtime/MobileClient')]:
     code=common+read(entry)
     (dist/(name+'.luau')).write_text(code,encoding='utf-8')
-    if name=='Studio':
-        root=ET.Element('roblox',{'version':'4'}); item=ET.SubElement(root,'Item',{'class':'Script','referent':'RBX0'}); props=ET.SubElement(item,'Properties')
-        ET.SubElement(props,'string',{'name':'Name'}).text='DeX Studio Lab'; ET.SubElement(props,'ProtectedString',{'name':'Source'}).text=code; ET.SubElement(props,'bool',{'name':'Disabled'}).text='false'
-        ET.ElementTree(root).write(dist/'DeXStudioLab.rbxmx',encoding='utf-8',xml_declaration=True)
+    root=ET.Element('roblox',{'version':'4'})
+    item=ET.SubElement(root,'Item',{'class':'Script' if name=='Studio' else 'LocalScript','referent':'RBX0'})
+    props=ET.SubElement(item,'Properties')
+    ET.SubElement(props,'string',{'name':'Name'}).text='DeX Studio Lab'
+    ET.SubElement(props,'ProtectedString',{'name':'Source'}).text=code
+    ET.SubElement(props,'bool',{'name':'Disabled'}).text='false'
+    filename='DeXStudioLab.rbxmx' if name=='Studio' else 'DeXStudioLab-Mobile.rbxmx'
+    ET.ElementTree(root).write(dist/filename,encoding='utf-8',xml_declaration=True)
 files={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(dist.iterdir()) if p.is_file() and p.name!='manifest.json'}
 (dist/'manifest.json').write_text(json.dumps(files,indent=2)+'\n')
 print('Built:', ', '.join(files))

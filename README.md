@@ -1,4 +1,4 @@
-# DeX Studio Lab 1.5 — SIRE V6 Project Analysis
+# DeX Studio Lab 1.5.1 — Mobile startup patch
 
 Reimplementação independente, inspirada na arquitetura do DeX Explorer 2.2 enviado como referência. Ferramenta para desenvolvimento e inspeção de código próprio no Roblox Studio e testes mobile instalados pelo desenvolvedor. Não é um fork integral nem um executor. Não contém integração com descompiladores remotos, leitura de bytecode de terceiros, extração de memória, contorno de permissões, execução arbitrária de código ou SaveInstance externo.
 
@@ -17,7 +17,7 @@ Reimplementação independente, inspirada na arquitetura do DeX Explorer 2.2 env
 3. Analyze local source gera sugestões. Preview mostra apenas alterações elegíveis. O botão de uso copia a prévia para o editor local do painel, nunca sobrescreve o script no jogo. Revise antes de transferir manualmente.
 
 ## Mobile (em experiência própria)
-Copie `dist/Mobile.luau` para um LocalScript em StarterPlayerScripts. Em modo Studio funciona para testes. Em uma experiência publicada, defina o atributo numérico DeveloperUserId do LocalScript para o seu UserId para mostrar a interface somente ao desenvolvedor configurado. Essa verificação client-side é apenas de visibilidade, não uma fronteira de segurança. Não replique informações privadas no cliente. A aba Explorer usa somente a pasta opcional Workspace.DeXDebug criada pelo desenvolvedor. A aba Source recebe código colado manualmente; não lê Source de scripts no cliente. Desative/remova o LocalScript dos lançamentos públicos se não precisar dele.
+Importe `dist/DeXStudioLab-Mobile.rbxmx` em StarterPlayer > StarterPlayerScripts no Studio, ou copie `dist/Mobile.luau` para um LocalScript nesse local. Use Play (F5), não Run. Em modo Studio funciona para testes. Em uma experiência publicada, defina o atributo numérico DeveloperUserId do LocalScript para o seu UserId para mostrar a interface somente ao desenvolvedor configurado. Essa verificação client-side é apenas de visibilidade, não uma fronteira de segurança. Não replique informações privadas no cliente. A aba Explorer usa somente a pasta opcional Workspace.DeXDebug criada pelo desenvolvedor. A aba Source recebe código colado manualmente; não lê Source de scripts no cliente. Desative/remova o LocalScript dos lançamentos públicos se não precisar dele.
 
 ## Compilação no Termux
 ```sh
@@ -57,3 +57,6 @@ Instale `git`, `gh`, `python`, `unzip` e configure `gh auth login --hostname git
 Resultados e limites: `docs/SIRE-V6.md`, `tests/reports/v6`. Os documentos anteriores descrevem versões históricas.
 
 Licenças: preserve LICENSE-upstream.txt e LICENSE-api-catalog.txt (referência de metadados Luau LSP).
+
+## Patch 1.5.1
+Inicialização mobile com espera limitada por LocalPlayer e PlayerGui, mensagens no Output e painel de diagnóstico caso a montagem falhe. Preserva a verificação de desenvolvedor, as dez abas e o SIRE V6. O modelo mobile é um LocalScript importável no Studio. Não é um carregador de executor. Não foi testado no cliente Roblox real.
