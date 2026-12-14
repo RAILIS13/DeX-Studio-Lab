@@ -2850,6 +2850,10 @@ end)()
 local Players=game:GetService('Players')
 local RunService=game:GetService('RunService')
 local player=Players.LocalPlayer
+while not player do
+    Players:GetPropertyChangedSignal("LocalPlayer"):Wait()
+    player=Players.LocalPlayer
+end
 if not RunService:IsStudio() and script:GetAttribute('DeveloperUserId')~=player.UserId then return end
 local pg=player:WaitForChild('PlayerGui')
 local existing=pg:FindFirstChild('DeXStudioLab'); if existing then existing:Destroy() end
