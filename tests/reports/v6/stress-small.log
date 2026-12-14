@@ -1,0 +1,29 @@
+FAMILY	hex addition	240	240	0
+FAMILY	hex subtraction	240	240	0
+FAMILY	binary and separators	240	240	0
+FAMILY	leading decimal	240	240	0
+FAMILY	shadowed initializer	240	240	0
+FAMILY	same-scope redeclaration	240	240	0
+FAMILY	closure and nested function	240	240	0
+FAMILY	repeat scope	240	240	0
+FAMILY	while and continue	240	240	0
+FAMILY	numeric nested loop	240	240	0
+FAMILY	iterator scopes	240	240	0
+FAMILY	table keys contextual	240	240	0
+FAMILY	long literals and comments	240	240	0
+FAMILY	global name collision	240	240	0
+FAMILY	property assignment	240	240	0
+FAMILY	method implicit self	240	240	0
+FAMILY	conditional consensus	240	240	0
+FAMILY	parallel assignment	240	240	0
+FAMILY	multiple result tail	240	240	0
+FAMILY	parenthesized result	240	240	0
+FAMILY	varargs closure	240	240	0
+FAMILY	compound index	240	240	0
+FAMILY	contextual identifiers	240	240	0
+FAMILY	recursive closure	240	240	0
+FAMILY	typed local	240	240	0
+FAMILY	interpolation fail-closed	240	240	0
+FAMILY	conflicting evidence	240	240	0
+FAMILY	invalid numeric suffix	240	240	0
+SUMMARY	6720	6720	0	6000	720	826830	194	19440	5.032

@@ -1,0 +1,89 @@
+{
+  "summary": {
+    "cases": 6962,
+    "passed": 6962,
+    "failed": 0,
+    "rewritten": 5992,
+    "unchanged": 970,
+    "source_bytes": 11333559,
+    "edits": 473528,
+    "max_bytes": 109843,
+    "max_analysis_ms": 386.448,
+    "fixed_tests": 69,
+    "total_test_cases": 7031
+  },
+  "batches": [
+    {
+      "batch": "stress-composite-1-43",
+      "cases": 43,
+      "passed": 43,
+      "failed": 0,
+      "rewritten": 43,
+      "unchanged": 0,
+      "source_bytes": 1775406,
+      "max_bytes": 48111,
+      "edits": 87376,
+      "max_analysis_ms": 102.726
+    },
+    {
+      "batch": "stress-composite-44-86",
+      "cases": 43,
+      "passed": 43,
+      "failed": 0,
+      "rewritten": 43,
+      "unchanged": 0,
+      "source_bytes": 2376140,
+      "max_bytes": 62082,
+      "edits": 116960,
+      "max_analysis_ms": 168.888
+    },
+    {
+      "batch": "stress-composite-87-96",
+      "cases": 20,
+      "passed": 20,
+      "failed": 0,
+      "rewritten": 10,
+      "unchanged": 10,
+      "source_bytes": 1277384,
+      "max_bytes": 65331,
+      "edits": 31440,
+      "max_analysis_ms": 216.738
+    },
+    {
+      "batch": "stress-composite-97-128",
+      "cases": 32,
+      "passed": 32,
+      "failed": 0,
+      "rewritten": 32,
+      "unchanged": 0,
+      "source_bytes": 2870354,
+      "max_bytes": 109843,
+      "edits": 141312,
+      "max_analysis_ms": 386.448
+    },
+    {
+      "batch": "stress-large",
+      "cases": 104,
+      "passed": 104,
+      "failed": 0,
+      "rewritten": 104,
+      "unchanged": 0,
+      "source_bytes": 2207445,
+      "max_bytes": 53666,
+      "edits": 77480,
+      "max_analysis_ms": 98.916
+    },
+    {
+      "batch": "stress-small",
+      "cases": 6720,
+      "passed": 6720,
+      "failed": 0,
+      "rewritten": 5760,
+      "unchanged": 960,
+      "source_bytes": 826830,
+      "max_bytes": 194,
+      "edits": 18960,
+      "max_analysis_ms": 2.596
+    }
+  ]
+}

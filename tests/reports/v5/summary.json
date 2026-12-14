@@ -1,0 +1,15 @@
+{
+  "semantic": 33,
+  "behavior": 12,
+  "regressions": 24,
+  "batch": 200,
+  "api": 1025,
+  "stress_small": 6720,
+  "total": 8014,
+  "giant_max_source_bytes": 592083,
+  "giant_max_tokens": 200028,
+  "giant_max_edits": 24002,
+  "giant_progress_yields": 1500,
+  "studio_bundle_compiled": true,
+  "mobile_bundle_compiled": true
+}

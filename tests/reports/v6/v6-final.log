@@ -1,0 +1,607 @@
+PASS V6 typed closure 1
+PASS V6 typed closure 2
+PASS V6 typed closure 3
+PASS V6 typed closure 4
+PASS V6 typed closure 5
+PASS V6 typed closure 6
+PASS V6 typed closure 7
+PASS V6 typed closure 8
+PASS V6 typed closure 9
+PASS V6 typed closure 10
+PASS V6 typed closure 11
+PASS V6 typed closure 12
+PASS V6 typed closure 13
+PASS V6 typed closure 14
+PASS V6 typed closure 15
+PASS V6 typed closure 16
+PASS V6 typed closure 17
+PASS V6 typed closure 18
+PASS V6 typed closure 19
+PASS V6 typed closure 20
+PASS V6 typed closure 21
+PASS V6 typed closure 22
+PASS V6 typed closure 23
+PASS V6 typed closure 24
+PASS V6 typed closure 25
+PASS V6 typed closure 26
+PASS V6 typed closure 27
+PASS V6 typed closure 28
+PASS V6 typed closure 29
+PASS V6 typed closure 30
+PASS V6 typed closure 31
+PASS V6 typed closure 32
+PASS V6 typed closure 33
+PASS V6 typed closure 34
+PASS V6 typed closure 35
+PASS V6 typed closure 36
+PASS V6 typed closure 37
+PASS V6 typed closure 38
+PASS V6 typed closure 39
+PASS V6 typed closure 40
+PASS V6 typed closure 41
+PASS V6 typed closure 42
+PASS V6 typed closure 43
+PASS V6 typed closure 44
+PASS V6 typed closure 45
+PASS V6 typed closure 46
+PASS V6 typed closure 47
+PASS V6 typed closure 48
+PASS V6 typed closure 49
+PASS V6 typed closure 50
+PASS V6 typed closure 51
+PASS V6 typed closure 52
+PASS V6 typed closure 53
+PASS V6 typed closure 54
+PASS V6 typed closure 55
+PASS V6 typed closure 56
+PASS V6 typed closure 57
+PASS V6 typed closure 58
+PASS V6 typed closure 59
+PASS V6 typed closure 60
+PASS V6 typed closure 61
+PASS V6 typed closure 62
+PASS V6 typed closure 63
+PASS V6 typed closure 64
+PASS V6 typed closure 65
+PASS V6 typed closure 66
+PASS V6 typed closure 67
+PASS V6 typed closure 68
+PASS V6 typed closure 69
+PASS V6 typed closure 70
+PASS V6 typed closure 71
+PASS V6 typed closure 72
+PASS V6 typed closure 73
+PASS V6 typed closure 74
+PASS V6 typed closure 75
+PASS V6 typed closure 76
+PASS V6 typed closure 77
+PASS V6 typed closure 78
+PASS V6 typed closure 79
+PASS V6 typed closure 80
+PASS V6 typed closure 81
+PASS V6 typed closure 82
+PASS V6 typed closure 83
+PASS V6 typed closure 84
+PASS V6 typed closure 85
+PASS V6 typed closure 86
+PASS V6 typed closure 87
+PASS V6 typed closure 88
+PASS V6 typed closure 89
+PASS V6 typed closure 90
+PASS V6 typed closure 91
+PASS V6 typed closure 92
+PASS V6 typed closure 93
+PASS V6 typed closure 94
+PASS V6 typed closure 95
+PASS V6 typed closure 96
+PASS V6 typed closure 97
+PASS V6 typed closure 98
+PASS V6 typed closure 99
+PASS V6 typed closure 100
+PASS V6 typed closure 101
+PASS V6 typed closure 102
+PASS V6 typed closure 103
+PASS V6 typed closure 104
+PASS V6 typed closure 105
+PASS V6 typed closure 106
+PASS V6 typed closure 107
+PASS V6 typed closure 108
+PASS V6 typed closure 109
+PASS V6 typed closure 110
+PASS V6 typed closure 111
+PASS V6 typed closure 112
+PASS V6 typed closure 113
+PASS V6 typed closure 114
+PASS V6 typed closure 115
+PASS V6 typed closure 116
+PASS V6 typed closure 117
+PASS V6 typed closure 118
+PASS V6 typed closure 119
+PASS V6 typed closure 120
+PASS V6 typed closure 121
+PASS V6 typed closure 122
+PASS V6 typed closure 123
+PASS V6 typed closure 124
+PASS V6 typed closure 125
+PASS V6 typed closure 126
+PASS V6 typed closure 127
+PASS V6 typed closure 128
+PASS V6 typed closure 129
+PASS V6 typed closure 130
+PASS V6 typed closure 131
+PASS V6 typed closure 132
+PASS V6 typed closure 133
+PASS V6 typed closure 134
+PASS V6 typed closure 135
+PASS V6 typed closure 136
+PASS V6 typed closure 137
+PASS V6 typed closure 138
+PASS V6 typed closure 139
+PASS V6 typed closure 140
+PASS V6 typed closure 141
+PASS V6 typed closure 142
+PASS V6 typed closure 143
+PASS V6 typed closure 144
+PASS V6 typed closure 145
+PASS V6 typed closure 146
+PASS V6 typed closure 147
+PASS V6 typed closure 148
+PASS V6 typed closure 149
+PASS V6 typed closure 150
+PASS V6 typed closure 151
+PASS V6 typed closure 152
+PASS V6 typed closure 153
+PASS V6 typed closure 154
+PASS V6 typed closure 155
+PASS V6 typed closure 156
+PASS V6 typed closure 157
+PASS V6 typed closure 158
+PASS V6 typed closure 159
+PASS V6 typed closure 160
+PASS V6 typed closure 161
+PASS V6 typed closure 162
+PASS V6 typed closure 163
+PASS V6 typed closure 164
+PASS V6 typed closure 165
+PASS V6 typed closure 166
+PASS V6 typed closure 167
+PASS V6 typed closure 168
+PASS V6 typed closure 169
+PASS V6 typed closure 170
+PASS V6 typed closure 171
+PASS V6 typed closure 172
+PASS V6 typed closure 173
+PASS V6 typed closure 174
+PASS V6 typed closure 175
+PASS V6 typed closure 176
+PASS V6 typed closure 177
+PASS V6 typed closure 178
+PASS V6 typed closure 179
+PASS V6 typed closure 180
+PASS V6 typed closure 181
+PASS V6 typed closure 182
+PASS V6 typed closure 183
+PASS V6 typed closure 184
+PASS V6 typed closure 185
+PASS V6 typed closure 186
+PASS V6 typed closure 187
+PASS V6 typed closure 188
+PASS V6 typed closure 189
+PASS V6 typed closure 190
+PASS V6 typed closure 191
+PASS V6 typed closure 192
+PASS V6 typed closure 193
+PASS V6 typed closure 194
+PASS V6 typed closure 195
+PASS V6 typed closure 196
+PASS V6 typed closure 197
+PASS V6 typed closure 198
+PASS V6 typed closure 199
+PASS V6 typed closure 200
+PASS V6 typed closure 201
+PASS V6 typed closure 202
+PASS V6 typed closure 203
+PASS V6 typed closure 204
+PASS V6 typed closure 205
+PASS V6 typed closure 206
+PASS V6 typed closure 207
+PASS V6 typed closure 208
+PASS V6 typed closure 209
+PASS V6 typed closure 210
+PASS V6 typed closure 211
+PASS V6 typed closure 212
+PASS V6 typed closure 213
+PASS V6 typed closure 214
+PASS V6 typed closure 215
+PASS V6 typed closure 216
+PASS V6 typed closure 217
+PASS V6 typed closure 218
+PASS V6 typed closure 219
+PASS V6 typed closure 220
+PASS V6 typed closure 221
+PASS V6 typed closure 222
+PASS V6 typed closure 223
+PASS V6 typed closure 224
+PASS V6 typed closure 225
+PASS V6 typed closure 226
+PASS V6 typed closure 227
+PASS V6 typed closure 228
+PASS V6 typed closure 229
+PASS V6 typed closure 230
+PASS V6 typed closure 231
+PASS V6 typed closure 232
+PASS V6 typed closure 233
+PASS V6 typed closure 234
+PASS V6 typed closure 235
+PASS V6 typed closure 236
+PASS V6 typed closure 237
+PASS V6 typed closure 238
+PASS V6 typed closure 239
+PASS V6 typed closure 240
+PASS V6 typed closure 241
+PASS V6 typed closure 242
+PASS V6 typed closure 243
+PASS V6 typed closure 244
+PASS V6 typed closure 245
+PASS V6 typed closure 246
+PASS V6 typed closure 247
+PASS V6 typed closure 248
+PASS V6 typed closure 249
+PASS V6 typed closure 250
+PASS V6 typed closure 251
+PASS V6 typed closure 252
+PASS V6 typed closure 253
+PASS V6 typed closure 254
+PASS V6 typed closure 255
+PASS V6 typed closure 256
+PASS V6 typed closure 257
+PASS V6 typed closure 258
+PASS V6 typed closure 259
+PASS V6 typed closure 260
+PASS V6 typed closure 261
+PASS V6 typed closure 262
+PASS V6 typed closure 263
+PASS V6 typed closure 264
+PASS V6 typed closure 265
+PASS V6 typed closure 266
+PASS V6 typed closure 267
+PASS V6 typed closure 268
+PASS V6 typed closure 269
+PASS V6 typed closure 270
+PASS V6 typed closure 271
+PASS V6 typed closure 272
+PASS V6 typed closure 273
+PASS V6 typed closure 274
+PASS V6 typed closure 275
+PASS V6 typed closure 276
+PASS V6 typed closure 277
+PASS V6 typed closure 278
+PASS V6 typed closure 279
+PASS V6 typed closure 280
+PASS V6 typed closure 281
+PASS V6 typed closure 282
+PASS V6 typed closure 283
+PASS V6 typed closure 284
+PASS V6 typed closure 285
+PASS V6 typed closure 286
+PASS V6 typed closure 287
+PASS V6 typed closure 288
+PASS V6 typed closure 289
+PASS V6 typed closure 290
+PASS V6 typed closure 291
+PASS V6 typed closure 292
+PASS V6 typed closure 293
+PASS V6 typed closure 294
+PASS V6 typed closure 295
+PASS V6 typed closure 296
+PASS V6 typed closure 297
+PASS V6 typed closure 298
+PASS V6 typed closure 299
+PASS V6 typed closure 300
+PASS V6 nested type 1
+PASS V6 nested type 2
+PASS V6 nested type 3
+PASS V6 nested type 4
+PASS V6 nested type 5
+PASS V6 nested type 6
+PASS V6 nested type 7
+PASS V6 nested type 8
+PASS V6 nested type 9
+PASS V6 nested type 10
+PASS V6 nested type 11
+PASS V6 nested type 12
+PASS V6 nested type 13
+PASS V6 nested type 14
+PASS V6 nested type 15
+PASS V6 nested type 16
+PASS V6 nested type 17
+PASS V6 nested type 18
+PASS V6 nested type 19
+PASS V6 nested type 20
+PASS V6 nested type 21
+PASS V6 nested type 22
+PASS V6 nested type 23
+PASS V6 nested type 24
+PASS V6 nested type 25
+PASS V6 nested type 26
+PASS V6 nested type 27
+PASS V6 nested type 28
+PASS V6 nested type 29
+PASS V6 nested type 30
+PASS V6 nested type 31
+PASS V6 nested type 32
+PASS V6 nested type 33
+PASS V6 nested type 34
+PASS V6 nested type 35
+PASS V6 nested type 36
+PASS V6 nested type 37
+PASS V6 nested type 38
+PASS V6 nested type 39
+PASS V6 nested type 40
+PASS V6 nested type 41
+PASS V6 nested type 42
+PASS V6 nested type 43
+PASS V6 nested type 44
+PASS V6 nested type 45
+PASS V6 nested type 46
+PASS V6 nested type 47
+PASS V6 nested type 48
+PASS V6 nested type 49
+PASS V6 nested type 50
+PASS V6 nested type 51
+PASS V6 nested type 52
+PASS V6 nested type 53
+PASS V6 nested type 54
+PASS V6 nested type 55
+PASS V6 nested type 56
+PASS V6 nested type 57
+PASS V6 nested type 58
+PASS V6 nested type 59
+PASS V6 nested type 60
+PASS V6 nested type 61
+PASS V6 nested type 62
+PASS V6 nested type 63
+PASS V6 nested type 64
+PASS V6 nested type 65
+PASS V6 nested type 66
+PASS V6 nested type 67
+PASS V6 nested type 68
+PASS V6 nested type 69
+PASS V6 nested type 70
+PASS V6 nested type 71
+PASS V6 nested type 72
+PASS V6 nested type 73
+PASS V6 nested type 74
+PASS V6 nested type 75
+PASS V6 nested type 76
+PASS V6 nested type 77
+PASS V6 nested type 78
+PASS V6 nested type 79
+PASS V6 nested type 80
+PASS V6 nested type 81
+PASS V6 nested type 82
+PASS V6 nested type 83
+PASS V6 nested type 84
+PASS V6 nested type 85
+PASS V6 nested type 86
+PASS V6 nested type 87
+PASS V6 nested type 88
+PASS V6 nested type 89
+PASS V6 nested type 90
+PASS V6 nested type 91
+PASS V6 nested type 92
+PASS V6 nested type 93
+PASS V6 nested type 94
+PASS V6 nested type 95
+PASS V6 nested type 96
+PASS V6 nested type 97
+PASS V6 nested type 98
+PASS V6 nested type 99
+PASS V6 nested type 100
+PASS V6 local return summary 1
+PASS V6 local return summary 2
+PASS V6 local return summary 3
+PASS V6 local return summary 4
+PASS V6 local return summary 5
+PASS V6 local return summary 6
+PASS V6 local return summary 7
+PASS V6 local return summary 8
+PASS V6 local return summary 9
+PASS V6 local return summary 10
+PASS V6 local return summary 11
+PASS V6 local return summary 12
+PASS V6 local return summary 13
+PASS V6 local return summary 14
+PASS V6 local return summary 15
+PASS V6 local return summary 16
+PASS V6 local return summary 17
+PASS V6 local return summary 18
+PASS V6 local return summary 19
+PASS V6 local return summary 20
+PASS V6 local return summary 21
+PASS V6 local return summary 22
+PASS V6 local return summary 23
+PASS V6 local return summary 24
+PASS V6 local return summary 25
+PASS V6 local return summary 26
+PASS V6 local return summary 27
+PASS V6 local return summary 28
+PASS V6 local return summary 29
+PASS V6 local return summary 30
+PASS V6 local return summary 31
+PASS V6 local return summary 32
+PASS V6 local return summary 33
+PASS V6 local return summary 34
+PASS V6 local return summary 35
+PASS V6 local return summary 36
+PASS V6 local return summary 37
+PASS V6 local return summary 38
+PASS V6 local return summary 39
+PASS V6 local return summary 40
+PASS V6 local return summary 41
+PASS V6 local return summary 42
+PASS V6 local return summary 43
+PASS V6 local return summary 44
+PASS V6 local return summary 45
+PASS V6 local return summary 46
+PASS V6 local return summary 47
+PASS V6 local return summary 48
+PASS V6 local return summary 49
+PASS V6 local return summary 50
+PASS V6 local return summary 51
+PASS V6 local return summary 52
+PASS V6 local return summary 53
+PASS V6 local return summary 54
+PASS V6 local return summary 55
+PASS V6 local return summary 56
+PASS V6 local return summary 57
+PASS V6 local return summary 58
+PASS V6 local return summary 59
+PASS V6 local return summary 60
+PASS V6 local return summary 61
+PASS V6 local return summary 62
+PASS V6 local return summary 63
+PASS V6 local return summary 64
+PASS V6 local return summary 65
+PASS V6 local return summary 66
+PASS V6 local return summary 67
+PASS V6 local return summary 68
+PASS V6 local return summary 69
+PASS V6 local return summary 70
+PASS V6 local return summary 71
+PASS V6 local return summary 72
+PASS V6 local return summary 73
+PASS V6 local return summary 74
+PASS V6 local return summary 75
+PASS V6 local return summary 76
+PASS V6 local return summary 77
+PASS V6 local return summary 78
+PASS V6 local return summary 79
+PASS V6 local return summary 80
+PASS V6 local return summary 81
+PASS V6 local return summary 82
+PASS V6 local return summary 83
+PASS V6 local return summary 84
+PASS V6 local return summary 85
+PASS V6 local return summary 86
+PASS V6 local return summary 87
+PASS V6 local return summary 88
+PASS V6 local return summary 89
+PASS V6 local return summary 90
+PASS V6 local return summary 91
+PASS V6 local return summary 92
+PASS V6 local return summary 93
+PASS V6 local return summary 94
+PASS V6 local return summary 95
+PASS V6 local return summary 96
+PASS V6 local return summary 97
+PASS V6 local return summary 98
+PASS V6 local return summary 99
+PASS V6 local return summary 100
+PASS V6 typed qualified import reference
+PASS V6 typeof fail closed
+PASS V6 review collision
+PASS V6 conflicting return summary
+PASS V6 project import 1
+PASS V6 project import 2
+PASS V6 project import 3
+PASS V6 project import 4
+PASS V6 project import 5
+PASS V6 project import 6
+PASS V6 project import 7
+PASS V6 project import 8
+PASS V6 project import 9
+PASS V6 project import 10
+PASS V6 project import 11
+PASS V6 project import 12
+PASS V6 project import 13
+PASS V6 project import 14
+PASS V6 project import 15
+PASS V6 project import 16
+PASS V6 project import 17
+PASS V6 project import 18
+PASS V6 project import 19
+PASS V6 project import 20
+PASS V6 project import 21
+PASS V6 project import 22
+PASS V6 project import 23
+PASS V6 project import 24
+PASS V6 project import 25
+PASS V6 project import 26
+PASS V6 project import 27
+PASS V6 project import 28
+PASS V6 project import 29
+PASS V6 project import 30
+PASS V6 project import 31
+PASS V6 project import 32
+PASS V6 project import 33
+PASS V6 project import 34
+PASS V6 project import 35
+PASS V6 project import 36
+PASS V6 project import 37
+PASS V6 project import 38
+PASS V6 project import 39
+PASS V6 project import 40
+PASS V6 project import 41
+PASS V6 project import 42
+PASS V6 project import 43
+PASS V6 project import 44
+PASS V6 project import 45
+PASS V6 project import 46
+PASS V6 project import 47
+PASS V6 project import 48
+PASS V6 project import 49
+PASS V6 project import 50
+PASS V6 project import 51
+PASS V6 project import 52
+PASS V6 project import 53
+PASS V6 project import 54
+PASS V6 project import 55
+PASS V6 project import 56
+PASS V6 project import 57
+PASS V6 project import 58
+PASS V6 project import 59
+PASS V6 project import 60
+PASS V6 project import 61
+PASS V6 project import 62
+PASS V6 project import 63
+PASS V6 project import 64
+PASS V6 project import 65
+PASS V6 project import 66
+PASS V6 project import 67
+PASS V6 project import 68
+PASS V6 project import 69
+PASS V6 project import 70
+PASS V6 project import 71
+PASS V6 project import 72
+PASS V6 project import 73
+PASS V6 project import 74
+PASS V6 project import 75
+PASS V6 project import 76
+PASS V6 project import 77
+PASS V6 project import 78
+PASS V6 project import 79
+PASS V6 project import 80
+PASS V6 project import 81
+PASS V6 project import 82
+PASS V6 project import 83
+PASS V6 project import 84
+PASS V6 project import 85
+PASS V6 project import 86
+PASS V6 project import 87
+PASS V6 project import 88
+PASS V6 project import 89
+PASS V6 project import 90
+PASS V6 project import 91
+PASS V6 project import 92
+PASS V6 project import 93
+PASS V6 project import 94
+PASS V6 project import 95
+PASS V6 project import 96
+PASS V6 project import 97
+PASS V6 project import 98
+PASS V6 project import 99
+PASS V6 project import 100
+PASS V6 project cycle
+PASS V6 unmapped import remains unresolved
+V6_TOTAL	606
