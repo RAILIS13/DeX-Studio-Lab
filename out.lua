@@ -1346,13 +1346,13 @@ local function main()
 		local mouseEvent,releaseEvent
 
 		mouseEvent = input.InputChanged:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			if input.UserInputType == Enum.UserInputType.MouseMovement then
 				move()
 			end
 		end)
 
 		releaseEvent = input.InputEnded:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			if input.UserInputType == Enum.UserInputType.MouseButton1 then
 				releaseEvent:Disconnect()
 				mouseEvent:Disconnect()
 				newGui:Destroy()
@@ -1387,7 +1387,7 @@ local function main()
 
 		newEntry.InputBegan:Connect(function(input)
 			local node = tree[index + Explorer.Index]
-			if not node or selection.Map[node] or (input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch) then return end
+			if not node or selection.Map[node] or input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
 
 			newEntry.Indent.BackgroundColor3 = Settings.Theme.Button
 			newEntry.Indent.BorderSizePixel = 0
@@ -1396,7 +1396,7 @@ local function main()
 
 		newEntry.InputEnded:Connect(function(input)
 			local node = tree[index + Explorer.Index]
-			if not node or selection.Map[node] or (input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch) then return end
+			if not node or selection.Map[node] or input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
 
 			newEntry.Indent.BackgroundTransparency = 1
 		end)
@@ -1410,7 +1410,7 @@ local function main()
 		end)
 
 		newEntry.InputBegan:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			if input.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputState == Enum.UserInputState.Begin and Lib.TouchGesture.inside(newEntry,input.Position) and not Lib.TouchGesture.inside(newEntry.Indent.Expand,input.Position) then
 				local releaseEvent, mouseEvent
 
 				local mouse = Main.Mouse or plr:GetMouse()
@@ -1428,14 +1428,14 @@ local function main()
 				local listOffsetY = startY - treeFrame.AbsolutePosition.Y
 
 				releaseEvent = service.UserInputService.InputEnded:Connect(function(input)
-					if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+					if input.UserInputType == Enum.UserInputType.MouseButton1 then
 						releaseEvent:Disconnect()
 						mouseEvent:Disconnect()
 					end
 				end)
 
 				mouseEvent = service.UserInputService.InputChanged:Connect(function(input)
-					if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+					if input.UserInputType == Enum.UserInputType.MouseMovement then
 						local currentX, currentY
 
 						if input.UserInputType == Enum.UserInputType.Touch then
@@ -1467,7 +1467,7 @@ local function main()
 
 		newEntry.Indent.Expand.InputBegan:Connect(function(input)
 			local node = tree[index + Explorer.Index]
-			if not node or (input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch) then return end
+			if not node or input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
 
 			if input.UserInputType == Enum.UserInputType.Touch then
 				Explorer.MiscIcons:DisplayByKey(newEntry.Indent.Expand.Icon, expanded[node] and "Collapse_Over" or "Expand_Over")
@@ -1478,7 +1478,7 @@ local function main()
 
 		newEntry.Indent.Expand.InputEnded:Connect(function(input)
 			local node = tree[index + Explorer.Index]
-			if not node or (input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch) then return end
+			if not node or input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
 
 			if input.UserInputType == Enum.UserInputType.Touch then
 				Explorer.MiscIcons:DisplayByKey(newEntry.Indent.Expand.Icon, expanded[node] and "Collapse" or "Expand")
@@ -1487,14 +1487,21 @@ local function main()
 			end
 		end)
 
-		newEntry.Indent.Expand.MouseButton1Down:Connect(function()
+		local function toggleExpand()
 			local node = tree[index + Explorer.Index]
 			if not node or #node == 0 then return end
 
 			expanded[node] = not expanded[node]
 			Explorer.Update()
 			Explorer.Refresh()
+		end
+		newEntry.Indent.Expand.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputState == Enum.UserInputState.Begin and Lib.TouchGesture.inside(newEntry.Indent.Expand,input.Position) then toggleExpand() end
 		end)
+		Lib.TouchGesture.bind(newEntry.Indent.Expand,service.UserInputService,{
+			begin=function() return tree[index+Explorer.Index] end,
+			tap=function(_,node) if node and node==tree[index+Explorer.Index] then toggleExpand() end end
+		})
 
 		newEntry.Parent = treeFrame
 		return newEntry
@@ -1530,8 +1537,9 @@ local function main()
 					entry.Indent.BorderSizePixel = 0
 					entry.Indent.BackgroundTransparency = 0
 				else
-					if Lib.CheckMouseInGui(entry) then
+					if service.UserInputService:GetLastInputType() ~= Enum.UserInputType.Touch and Lib.CheckMouseInGui(entry) then
 						entry.Indent.BackgroundColor3 = Settings.Theme.Button
+						entry.Indent.BackgroundTransparency = 0
 					else
 						entry.Indent.BackgroundTransparency = 1
 					end
@@ -1544,7 +1552,7 @@ local function main()
 				end
 
 				if #node > 0 and expanded[node] ~= 0 then
-					if Lib.CheckMouseInGui(entry.Indent.Expand) then
+					if service.UserInputService:GetLastInputType() ~= Enum.UserInputType.Touch and Lib.CheckMouseInGui(entry.Indent.Expand) then
 						Explorer.MiscIcons:DisplayByKey(entry.Indent.Expand.Icon, expanded[node] and "Collapse_Over" or "Expand_Over")
 					else
 						Explorer.MiscIcons:DisplayByKey(entry.Indent.Expand.Icon, expanded[node] and "Collapse" or "Expand")
@@ -3067,6 +3075,14 @@ return search]==]
 
 		local sys = Lib.ClickSystem.new()
 		sys.AllowedButtons = {1,2}
+		sys.TouchAccept=function(item,pos) return not Lib.TouchGesture.inside(item.Indent.Expand,pos) end
+		sys.TouchIdentity=function(item) local i=table.find(listEntries,item); return i and tree[i+Explorer.Index] end
+		sys.TouchPanStart=function() return {x=scrollH.Index,y=scrollV.Index} end
+		sys.TouchPan=function(dx,dy,start)
+			if not start then return end
+			scrollV:ScrollTo(start.y-math.round(dy/20))
+			scrollH:ScrollTo(start.x-math.round(dx))
+		end
 		sys.OnDown:Connect(function(item,combo,button)
 			local ind = table.find(listEntries,item)
 			if not ind then return end
@@ -3158,6 +3174,7 @@ return search]==]
 					Explorer.Refresh()
 				end
 
+				if position then return end -- completed touch tap
 				local id = sys.ClickId
 				Lib.FastWait(sys.ComboTime)
 				if combo == 1 and id == sys.ClickId and sys.IsRenaming and selection.Map[node] then
@@ -3485,6 +3502,86 @@ end
 
 local function main()
 	local Lib = {}
+	Lib.TouchGesture = (function()
+-- Shared input ownership for GUI controls; no game data access.
+local Gesture = {}
+local function inside(gui, position)
+    if not gui or not gui.Visible or not gui.Parent then return false end
+    local p,s=gui.AbsolutePosition,gui.AbsoluteSize
+    return position.X>=p.X and position.Y>=p.Y and position.X<p.X+s.X and position.Y<p.Y+s.Y
+end
+Gesture.inside=inside
+function Gesture.new(threshold)
+    local state={threshold=threshold or 12}
+    function state:begin(input,x,y)
+        if self.owner then return false end
+        self.owner=input; self.x=x; self.y=y; self.moved=false
+        return true
+    end
+    function state:move(input,x,y)
+        if self.owner~=input then return false end
+        local dx,dy=x-self.x,y-self.y
+        if dx*dx+dy*dy>=self.threshold*self.threshold then self.moved=true end
+        return true,self.moved
+    end
+    function state:finish(input,x,y,allowed)
+        if not self:move(input,x,y) then return false end
+        local tap=allowed and not self.moved
+        self.owner=nil
+        return true,tap
+    end
+    function state:cancel() self.owner=nil; self.moved=false end
+    return state
+end
+function Gesture.bind(gui,uis,callbacks)
+    local state=Gesture.new(callbacks.threshold or 12)
+    local connections,active={},{}
+    local context,startTime
+    local function clean()
+        state:cancel()
+        for _,c in ipairs(active) do c:Disconnect() end
+        table.clear(active)
+    end
+    local function cancel()
+        if state.owner then clean(); if callbacks.cancel then callbacks.cancel(context) end end
+    end
+    connections[1]=gui.InputBegan:Connect(function(input)
+        if input.UserInputType~=Enum.UserInputType.Touch or input.UserInputState~=Enum.UserInputState.Begin then return end
+        local pos=input.Position
+        if not inside(gui,pos) or state.owner then return end
+        if callbacks.accept and not callbacks.accept(pos) then return end
+        if not state:begin(input,pos.X,pos.Y) then return end
+        context=callbacks.begin and callbacks.begin(input) or nil
+        startTime=os.clock()
+        active[1]=uis.InputChanged:Connect(function(changed)
+            if changed~=state.owner then return end
+            if changed.UserInputState==Enum.UserInputState.Cancel or not gui.Parent then cancel(); return end
+            local p=changed.Position
+            local owned,moved=state:move(changed,p.X,p.Y)
+            if owned and moved and callbacks.pan then callbacks.pan(p.X-state.x,p.Y-state.y,context) end
+        end)
+        active[2]=uis.InputEnded:Connect(function(ended)
+            if ended~=state.owner then return end
+            local p=ended.Position
+            local valid=ended.UserInputState~=Enum.UserInputState.Cancel and inside(gui,p)
+            local _,tap=state:finish(ended,p.X,p.Y,valid)
+            clean()
+            if tap and callbacks.tap then callbacks.tap(ended,context,os.clock()-startTime) end
+        end)
+        active[3]=gui:GetPropertyChangedSignal('Visible'):Connect(function() if not gui.Visible then cancel() end end)
+        active[4]=uis.WindowFocusReleased:Connect(cancel)
+    end)
+    local function disconnect()
+        cancel()
+        for _,c in ipairs(connections) do c:Disconnect() end
+        table.clear(connections)
+    end
+    connections[2]=gui.Destroying:Connect(disconnect)
+    return {Disconnect=disconnect}
+end
+return Gesture
+
+	end)()
 
 	local renderStepped = service.RunService.RenderStepped
 	local signalWait = renderStepped.wait
@@ -7509,8 +7606,20 @@ local function main()
 			local codeFrame = obj.GuiElems.LinesFrame
 			local lines = obj.Lines
 
+			Lib.TouchGesture.bind(codeFrame, service.UserInputService, {
+				begin = function() return {x=obj.ViewX,y=obj.ViewY} end,
+				pan = function(dx,dy,start)
+					obj:ScrollDelta(start.x-obj.ViewX-math.round(dx/math.ceil(obj.FontSize/2)),start.y-obj.ViewY-math.round(dy/obj.FontSize))
+				end,
+				tap = function(input)
+					obj:ResetSelection(true)
+					obj:SetEditing(true,input)
+					obj.FloatCursorX=obj.CursorX
+					obj:Refresh()
+				end
+			})
 			codeFrame.InputBegan:Connect(function(input)
-				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				if input.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputState == Enum.UserInputState.Begin then
 					local fontSizeX,fontSizeY = math.ceil(obj.FontSize/2),obj.FontSize
 
 					local relX = mouse.X - codeFrame.AbsolutePosition.X
@@ -7549,7 +7658,7 @@ local function main()
 					end
 
 					releaseEvent = service.UserInputService.InputEnded:Connect(function(input)
-						if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+						if input.UserInputType == Enum.UserInputType.MouseButton1 then
 							releaseEvent:Disconnect()
 							mouseEvent:Disconnect()
 							scrollEvent:Disconnect()
@@ -7559,7 +7668,7 @@ local function main()
 					end)
 
 					mouseEvent = service.UserInputService.InputChanged:Connect(function(input)
-						if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+						if input.UserInputType == Enum.UserInputType.MouseMovement then
 							local upDelta = mouse.Y - codeFrame.AbsolutePosition.Y
 							local downDelta = mouse.Y - codeFrame.AbsolutePosition.Y - codeFrame.AbsoluteSize.Y
 							local leftDelta = mouse.X - codeFrame.AbsolutePosition.X
@@ -7643,7 +7752,7 @@ local function main()
 
 			elems.ScrollCorner.Parent = frame
 			linesFrame.InputBegan:Connect(function(input)
-				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				if input.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputState == Enum.UserInputState.Begin then
 					obj:SetEditing(true,input)
 				end
 			end)
@@ -10697,8 +10806,30 @@ local function main()
 			if table.find(self.Items,item) then return end
 
 			local cons = {}
-			cons[1] = item.MouseButton1Down:Connect(function(X, Y) self:Trigger(item, 1, X, Y) end)
-			cons[2] = item.MouseButton2Down:Connect(function(X, Y) self:Trigger(item, 2, X, Y) end)
+			cons[1] = item.InputBegan:Connect(function(input)
+				if input.UserInputState ~= Enum.UserInputState.Begin then return end
+				local kind = input.UserInputType
+				if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.MouseButton2 then
+					if Lib.TouchGesture.inside(item,input.Position) and (not self.TouchAccept or self.TouchAccept(item,input.Position)) then
+						self:Trigger(item,kind == Enum.UserInputType.MouseButton1 and 1 or 2,input.Position.X,input.Position.Y)
+					end
+				end
+			end)
+			cons[2] = Lib.TouchGesture.bind(item,service.UserInputService,{
+				accept=function(pos) return not self.TouchAccept or self.TouchAccept(item,pos) end,
+				begin=function() return {identity=self.TouchIdentity and self.TouchIdentity(item),pan=self.TouchPanStart and self.TouchPanStart()} end,
+				pan=function(dx,dy,ctx) if self.TouchPan then self.TouchPan(dx,dy,ctx.pan) end end,
+				tap=function(input,ctx,duration)
+					if self.TouchIdentity and self.TouchIdentity(item)~=ctx.identity then return end
+					local button=duration>=0.5 and table.find(self.AllowedButtons,2) and 2 or 1
+					if not table.find(self.AllowedButtons,button) then return end
+					if self.LastButton~=button or self.LastItem~=item or self.LastTouchIdentity~=ctx.identity or self.Combo>=self.MaxCombo or tick()-self.ClickId>self.ComboTime then self.Combo=0 end
+					self.LastButton,self.LastItem,self.LastTouchIdentity=button,item,ctx.identity
+					self.Combo+=1; self.ClickId=tick()
+					self.OnDown:Fire(item,self.Combo,button)
+					self.OnRelease:Fire(item,self.Combo,button,Vector2.new(input.Position.X,input.Position.Y))
+				end
+			})
 
 			self.ItemCons[item] = cons
 			self.Items[#self.Items+1] = item
@@ -15968,13 +16099,23 @@ function A.preview(result) return result.output or result.source end
 return A
 
 end)()
+local connectAutoPreview = (function()
+-- Process manually entered text after input completes; do not execute or mutate the source.
+local function connectAutoPreview(source, analyze, hasCurrent, isEnabled)
+    return source.FocusLost:Connect(function()
+        if isEnabled() and source.Text~='' and not hasCurrent() then analyze(true) end
+    end)
+end
+return connectAutoPreview
+
+end)()
 
 local mount = (function()
 -- Manual source workspace mounted in the original DeX window library.
 -- Input is independent of the game tree and Notepad's current script.
 local function mountRenameWindow(Lib, A)
     local window=Lib.Window.new()
-    window:SetTitle('SIRE V6 | Rename Workspace')
+    window:SetTitle('SIRE V6 | Source Lab')
     local cam=workspace.CurrentCamera
     local view=cam and cam.ViewportSize or Vector2.new(700,540)
     window:Resize(math.max(250,math.min(660,view.X-32)),math.max(230,math.min(540,view.Y-90)))
@@ -16021,7 +16162,7 @@ local function mountRenameWindow(Lib, A)
     end
     local function say(s) status.Text=tostring(s) end
     local source=editor(pages.Source,'Paste your own Luau code here',68)
-    local resultBox=editor(pages.Preview,'No verified preview yet',68)
+    local resultBox=editor(pages.Preview,'No verified preview yet',104)
     resultBox.TextEditable=false
     local profile=A.newProfile()
     local report,activeJob,history=nil,nil,{}
@@ -16063,7 +16204,7 @@ local function mountRenameWindow(Lib, A)
         if (report and report.source==source.Text) or (activeJob and activeSource==source.Text) then return end
         revision+=1; invalidate()
     end)
-    local function analyze()
+    local function analyze(automatic)
         invalidate()
         if source.Text=='' then say('Paste source first.'); return end
         local original=source.Text
@@ -16075,13 +16216,19 @@ local function mountRenameWindow(Lib, A)
                 if r and activeJob==job then
                     activeJob=nil; activeSource=nil
                     if source.Text~=original then return end
-                    report=r; resultBox.Text=A.preview(r); render(); say(r.reason); show('Suggestions'); return
+                    report=r; resultBox.Text=A.preview(r); render(); say(r.reason); show(automatic == true and 'Preview' or 'Suggestions'); return
                 end
                 task.wait()
             end
         end)
     end
-    row(pages.Source,0,'Analyze','Cancel',analyze,function() invalidate(); say('Cancelled') end)
+    row(pages.Source,0,'Analyze','Cancel',function() analyze(false) end,function() invalidate(); say('Cancelled') end)
+    local autoEnabled=true
+    connectAutoPreview(source,analyze,function() return (report and report.source==source.Text) or activeJob~=nil end,function() return autoEnabled end)
+    local autoButton
+    autoButton=button(pages.Preview,'Auto preview: ON',UDim2.fromOffset(0,68),UDim2.new(1,0,0,32),function()
+        autoEnabled=not autoEnabled; autoButton.Text=autoEnabled and 'Auto preview: ON' or 'Auto preview: OFF'
+    end)
     local modeButton
     modeButton=row(pages.Source,34,'Undo','Mode: Normal',function() if #history>0 then source.Text=table.remove(history); say('Previous source restored') else say('No undo history') end end,function() mode=mode%3+1; modeButton.Text='Mode: '..modeNames[mode]; invalidate(); say('Mode changed') end)
     local highlightWindow,highlightEditor
@@ -16365,11 +16512,11 @@ local function main()
 
 		-- Independent manually supplied text. Do not pass the current game script.
 		local renameButton = Instance.new("TextButton", window.GuiElems.Content)
-		renameButton.Name = "SIREManualWorkspace"
+		renameButton.Name = "SIRESourceLab"
 		renameButton.BackgroundTransparency = 1
 		renameButton.Position = UDim2.new(2/3,0,1,-32)
 		renameButton.Size = UDim2.new(1/3,0,0,32)
-		renameButton.Text = "Rename"
+		renameButton.Text = "Source Lab"
 		renameButton.TextColor3 = Color3.fromRGB(135,190,255)
 		renameButton.Activated:Connect(function()
 			local ok, message = pcall(function()
