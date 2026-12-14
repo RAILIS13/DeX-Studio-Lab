@@ -5,7 +5,7 @@ def patch(text,root):
     for name in ['StartupCard','LanguageCatalog','ObjectVocabulary','Language']:
         modules+='local '+(name if name in ('LanguageCatalog','ObjectVocabulary') else 'Mobile'+name)+' = (function()\n'+(root/'src/Integration/Interface'/(name+'.luau')).read_text()+'\nend)()\n'
     text=modules+'\n'+text
-    text=once(text,'Main.Version = "2.2"','Main.Version = "2.2 + SIRE Mobile 1.3"')
+    text=once(text,'Main.Version = "2.2"','Main.Version = "2.2 + SIRE Mobile 1.4"')
     text=once(text,'\tMain.CreateApp = function(data)', '''	local languageBindings = setmetatable({}, {__mode="k"})
 	local function getLanguage()
 		local lang=Settings.UILanguage

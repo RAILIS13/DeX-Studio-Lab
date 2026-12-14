@@ -2893,9 +2893,10 @@ local function main()
 		
 		local copy = Instance.new("TextButton",window.GuiElems.Content)
 		copy.BackgroundTransparency = 1
-		copy.TextScaled = true
-		local copyLimit = Instance.new("UITextSizeConstraint", copy)
-		copyLimit.MaxTextSize = 15
+		copy.TextScaled = false
+		copy.TextSize = 14
+		copy.Font = Enum.Font.GothamMedium
+		copy.AutoButtonColor = false
 		copy.Size = UDim2.new(0.33,0,0,32)
 		copy.Position = UDim2.new(0,0,0,0)
 		Main.BindUIText(copy,"Copy to Clipboard")
@@ -2915,9 +2916,10 @@ local function main()
 
 		local save = Instance.new("TextButton",window.GuiElems.Content)
 		save.BackgroundTransparency = 1
-		save.TextScaled = true
-		local saveLimit = Instance.new("UITextSizeConstraint", save)
-		saveLimit.MaxTextSize = 15
+		save.TextScaled = false
+		save.TextSize = 14
+		save.Font = Enum.Font.GothamMedium
+		save.AutoButtonColor = false
 		save.Size = UDim2.new(0.33,0,0,32)
 		save.Position = UDim2.new(0.33,0,0,0)
 		Main.BindUIText(save,"Save to File")
@@ -2941,9 +2943,10 @@ local function main()
 		
 		dumpbtn = Instance.new("TextButton",window.GuiElems.Content)
 		dumpbtn.BackgroundTransparency = 1
-		dumpbtn.TextScaled = true
-		local dumpbtnLimit = Instance.new("UITextSizeConstraint", dumpbtn)
-		dumpbtnLimit.MaxTextSize = 15
+		dumpbtn.TextScaled = false
+		dumpbtn.TextSize = 14
+		dumpbtn.Font = Enum.Font.GothamMedium
+		dumpbtn.AutoButtonColor = false
 		dumpbtn.Position = UDim2.new(0.7,0,0,0)
 		dumpbtn.Size = UDim2.new(0.3,0,0,32)
 		Main.BindUIText(dumpbtn,"Dump Functions")
@@ -2992,6 +2995,49 @@ local function main()
 		clear.Position = UDim2.new(0.5,0,1,-52)
 		Main.BindUIText(clear,"Clear")
 		clear.TextColor3 = Color3.new(1,1,1)
+
+		local palette = {
+			panel = Color3.fromRGB(20, 27, 39),
+			button = Color3.fromRGB(34, 47, 66),
+			buttonHover = Color3.fromRGB(46, 64, 88),
+			accent = Color3.fromRGB(42, 201, 190),
+			text = Color3.fromRGB(232, 241, 250),
+			muted = Color3.fromRGB(151, 174, 199),
+		}
+		window.GuiElems.Content.BackgroundColor3 = palette.panel
+		local function styleAction(button, primary)
+			button.BackgroundTransparency = 0
+			button.BackgroundColor3 = primary and palette.accent or palette.button
+			button.BorderSizePixel = 0
+			button.TextColor3 = primary and Color3.fromRGB(12, 27, 37) or palette.text
+			button.TextSize = 14
+			button.Font = Enum.Font.GothamMedium
+			button.AutoButtonColor = false
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(0, 7)
+			corner.Parent = button
+			button.MouseEnter:Connect(function()
+				button.BackgroundColor3 = primary and Color3.fromRGB(74, 222, 204) or palette.buttonHover
+			end)
+			button.MouseLeave:Connect(function()
+				button.BackgroundColor3 = primary and palette.accent or palette.button
+			end)
+		end
+		for _, action in ipairs({copy, save, dumpbtn, execute, clear}) do
+			styleAction(action, action == execute)
+		end
+		copy.Position = UDim2.new(0, 8, 0, 6)
+		copy.Size = UDim2.new(0.333, -12, 0, 26)
+		save.Position = UDim2.new(0.333, 4, 0, 6)
+		save.Size = UDim2.new(0.334, -8, 0, 26)
+		dumpbtn.Position = UDim2.new(0.667, 4, 0, 6)
+		dumpbtn.Size = UDim2.new(0.333, -12, 0, 26)
+		execute.Position = UDim2.new(0, 8, 1, -39)
+		execute.Size = UDim2.new(0.5, -12, 0, 30)
+		clear.Position = UDim2.new(0.5, 4, 1, -39)
+		clear.Size = UDim2.new(0.5, -12, 0, 30)
+		codeFrame.Frame.Position = UDim2.new(0, 0, 0, 38)
+		codeFrame.Frame.Size = UDim2.new(1, 0, 1, -84)
 
 		statusLabel = Instance.new("TextLabel", window.GuiElems.Content)
 		statusLabel.Name = "SourceStatus"

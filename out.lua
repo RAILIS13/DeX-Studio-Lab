@@ -16464,9 +16464,10 @@ local function main()
 		
 		local copy = Instance.new("TextButton",window.GuiElems.Content)
 		copy.BackgroundTransparency = 1
-		copy.TextScaled = true
-		local copyLimit = Instance.new("UITextSizeConstraint", copy)
-		copyLimit.MaxTextSize = 15
+		copy.TextScaled = false
+		copy.TextSize = 14
+		copy.Font = Enum.Font.GothamMedium
+		copy.AutoButtonColor = false
 		copy.Size = UDim2.new(0.33,0,0,32)
 		copy.Position = UDim2.new(0,0,0,0)
 		Main.BindUIText(copy,"Copy to Clipboard")
@@ -16486,9 +16487,10 @@ local function main()
 
 		local save = Instance.new("TextButton",window.GuiElems.Content)
 		save.BackgroundTransparency = 1
-		save.TextScaled = true
-		local saveLimit = Instance.new("UITextSizeConstraint", save)
-		saveLimit.MaxTextSize = 15
+		save.TextScaled = false
+		save.TextSize = 14
+		save.Font = Enum.Font.GothamMedium
+		save.AutoButtonColor = false
 		save.Size = UDim2.new(0.33,0,0,32)
 		save.Position = UDim2.new(0.33,0,0,0)
 		Main.BindUIText(save,"Save to File")
@@ -16512,9 +16514,10 @@ local function main()
 		
 		dumpbtn = Instance.new("TextButton",window.GuiElems.Content)
 		dumpbtn.BackgroundTransparency = 1
-		dumpbtn.TextScaled = true
-		local dumpbtnLimit = Instance.new("UITextSizeConstraint", dumpbtn)
-		dumpbtnLimit.MaxTextSize = 15
+		dumpbtn.TextScaled = false
+		dumpbtn.TextSize = 14
+		dumpbtn.Font = Enum.Font.GothamMedium
+		dumpbtn.AutoButtonColor = false
 		dumpbtn.Position = UDim2.new(0.7,0,0,0)
 		dumpbtn.Size = UDim2.new(0.3,0,0,32)
 		Main.BindUIText(dumpbtn,"Dump Functions")
@@ -16563,6 +16566,49 @@ local function main()
 		clear.Position = UDim2.new(0.5,0,1,-52)
 		Main.BindUIText(clear,"Clear")
 		clear.TextColor3 = Color3.new(1,1,1)
+
+		local palette = {
+			panel = Color3.fromRGB(20, 27, 39),
+			button = Color3.fromRGB(34, 47, 66),
+			buttonHover = Color3.fromRGB(46, 64, 88),
+			accent = Color3.fromRGB(42, 201, 190),
+			text = Color3.fromRGB(232, 241, 250),
+			muted = Color3.fromRGB(151, 174, 199),
+		}
+		window.GuiElems.Content.BackgroundColor3 = palette.panel
+		local function styleAction(button, primary)
+			button.BackgroundTransparency = 0
+			button.BackgroundColor3 = primary and palette.accent or palette.button
+			button.BorderSizePixel = 0
+			button.TextColor3 = primary and Color3.fromRGB(12, 27, 37) or palette.text
+			button.TextSize = 14
+			button.Font = Enum.Font.GothamMedium
+			button.AutoButtonColor = false
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(0, 7)
+			corner.Parent = button
+			button.MouseEnter:Connect(function()
+				button.BackgroundColor3 = primary and Color3.fromRGB(74, 222, 204) or palette.buttonHover
+			end)
+			button.MouseLeave:Connect(function()
+				button.BackgroundColor3 = primary and palette.accent or palette.button
+			end)
+		end
+		for _, action in ipairs({copy, save, dumpbtn, execute, clear}) do
+			styleAction(action, action == execute)
+		end
+		copy.Position = UDim2.new(0, 8, 0, 6)
+		copy.Size = UDim2.new(0.333, -12, 0, 26)
+		save.Position = UDim2.new(0.333, 4, 0, 6)
+		save.Size = UDim2.new(0.334, -8, 0, 26)
+		dumpbtn.Position = UDim2.new(0.667, 4, 0, 6)
+		dumpbtn.Size = UDim2.new(0.333, -12, 0, 26)
+		execute.Position = UDim2.new(0, 8, 1, -39)
+		execute.Size = UDim2.new(0.5, -12, 0, 30)
+		clear.Position = UDim2.new(0.5, 4, 1, -39)
+		clear.Size = UDim2.new(0.5, -12, 0, 30)
+		codeFrame.Frame.Position = UDim2.new(0, 0, 0, 38)
+		codeFrame.Frame.Size = UDim2.new(1, 0, 1, -84)
 
 		statusLabel = Instance.new("TextLabel", window.GuiElems.Content)
 		statusLabel.Name = "SourceStatus"
@@ -16661,23 +16707,31 @@ end,
 local MobileStartupCard = (function()
 -- Responsive startup presentation. Existing GUI mount function is supplied by caller.
 local Startup={}
-local changes={"[UI] Original windows retained", "[Input] Owned touch; hold + drag", "[SIRE] Verified inline name recovery", "[Copy] Ordered clipboard batches", "[UI] Expanded EN / PT / ES localization"}
+local changes={"INTERFACE   •   compact controls", "TOUCH   •   swipe and hold gestures", "SIRE   •   verified source labels", "COPY   •   ordered code batches", "LANGUAGE   •   EN / PT / ES"}
 function Startup.create(mount, initial)
     local gui=Instance.new('ScreenGui'); gui.Name='DeXStartup'; gui.IgnoreGuiInset=true; gui.ResetOnSpawn=false
-    local card=Instance.new('Frame',gui); card.AnchorPoint=Vector2.new(.5,.5); card.Position=UDim2.fromScale(.5,.5); card.Size=UDim2.new(.9,0,0,218); card.BackgroundColor3=Color3.fromRGB(21,27,36); card.BorderSizePixel=0
-    local limit=Instance.new('UISizeConstraint',card); limit.MaxSize=Vector2.new(430,218)
-    local corner=Instance.new('UICorner',card); corner.CornerRadius=UDim.new(0,12)
-    local stroke=Instance.new('UIStroke',card); stroke.Color=Color3.fromRGB(62,88,115)
+    local card=Instance.new('Frame',gui); card.AnchorPoint=Vector2.new(.5,.5); card.Position=UDim2.fromScale(.5,.5); card.Size=UDim2.new(.9,0,0,244); card.BackgroundColor3=Color3.fromRGB(17,24,36); card.BorderSizePixel=0
+    local limit=Instance.new('UISizeConstraint',card); limit.MaxSize=Vector2.new(460,244)
+    local corner=Instance.new('UICorner',card); corner.CornerRadius=UDim.new(0,16)
+    local stroke=Instance.new('UIStroke',card); stroke.Color=Color3.fromRGB(46,82,104); stroke.Thickness=1.2
+    local gradient=Instance.new('UIGradient',card); gradient.Color=ColorSequence.new(Color3.fromRGB(24,38,56),Color3.fromRGB(14,20,31)); gradient.Rotation=24
+    local accent=Instance.new('Frame',card); accent.BorderSizePixel=0; accent.BackgroundColor3=Color3.fromRGB(42,201,190); accent.Size=UDim2.new(0,4,1,-28); accent.Position=UDim2.new(0,0,0,14)
+    local accentCorner=Instance.new('UICorner',accent); accentCorner.CornerRadius=UDim.new(1,0)
     local function label(y,h,text,size,color)
         local l=Instance.new('TextLabel',card); l.BackgroundTransparency=1; l.Position=UDim2.new(0,16,0,y); l.Size=UDim2.new(1,-32,0,h); l.Text=text; l.TextSize=size; l.TextColor3=color; l.Font=Enum.Font.Gotham; l.TextXAlignment=Enum.TextXAlignment.Left; l.TextTruncate=Enum.TextTruncate.AtEnd; return l
     end
     local light=Color3.fromRGB(233,240,250); local muted=Color3.fromRGB(154,173,196)
-    label(12,27,'DeX Explorer  |  SIRE',21,light)
-    local status=label(43,21,initial,13,light)
-    local track=Instance.new('Frame',card); track.Position=UDim2.new(0,16,0,72); track.Size=UDim2.new(1,-32,0,5); track.BackgroundColor3=Color3.fromRGB(52,66,84); track.BorderSizePixel=0
-    local fill=Instance.new('Frame',track); fill.Size=UDim2.fromScale(0,1); fill.BackgroundColor3=Color3.fromRGB(95,166,255); fill.BorderSizePixel=0
-    local log=label(86,100,table.concat(changes,'\n'),12,muted); log.TextYAlignment=Enum.TextYAlignment.Top; log.TextWrapped=true
-    label(190,20,'Original Dex contributors credited • Mobile update',11,muted)
+    local eyebrow=label(13,16,'FIELD TOOLS     /     STARTUP',10,Color3.fromRGB(80,220,204)); eyebrow.Font=Enum.Font.GothamBold
+    local title=label(31,29,'DeX  /  Explorer',22,light); title.Font=Enum.Font.GothamBold
+    local status=label(62,20,initial,13,light)
+    local track=Instance.new('Frame',card); track.Position=UDim2.new(0,16,0,91); track.Size=UDim2.new(1,-32,0,6); track.BackgroundColor3=Color3.fromRGB(43,57,75); track.BorderSizePixel=0
+    local trackCorner=Instance.new('UICorner',track); trackCorner.CornerRadius=UDim.new(1,0)
+    local fill=Instance.new('Frame',track); fill.Size=UDim2.fromScale(0,1); fill.BackgroundColor3=Color3.fromRGB(42,201,190); fill.BorderSizePixel=0
+    local fillCorner=Instance.new('UICorner',fill); fillCorner.CornerRadius=UDim.new(1,0)
+    local section=Instance.new('Frame',card); section.Position=UDim2.new(0,16,0,111); section.Size=UDim2.new(1,-32,0,105); section.BackgroundColor3=Color3.fromRGB(21,31,45); section.BackgroundTransparency=.12; section.BorderSizePixel=0
+    local sectionCorner=Instance.new('UICorner',section); sectionCorner.CornerRadius=UDim.new(0,10)
+    local log=label(120,88,table.concat(changes,'\n'),11,muted); log.Position=UDim2.new(0,28,0,120); log.Size=UDim2.new(1,-56,0,88); log.TextYAlignment=Enum.TextYAlignment.Top; log.TextWrapped=true; log.Font=Enum.Font.Code
+    label(222,14,'DEX  •  MOBILE BUILD',9,Color3.fromRGB(108,137,164))
     mount(gui)
     print('[DeX] '..initial); for _,line in ipairs(changes) do print('[DeX] '..line) end
     local closed=false
@@ -17181,7 +17235,7 @@ Main = (function()
 	Main.Elevated = false
 	Main.AllowDraggableOnMobile = true
 	Main.MissingEnv = {}
-	Main.Version = "2.2 + SIRE Mobile 1.3"
+	Main.Version = "2.2 + SIRE Mobile 1.4"
 	Main.Mouse = plr:GetMouse()
 	Main.AppControls = {}
 	Main.Apps = Apps

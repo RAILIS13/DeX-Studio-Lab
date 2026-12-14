@@ -1,4 +1,11 @@
-# DeX Original — Mobile Inline 1.3
+# DeX Original — Mobile Inline 1.4
+
+## 1.4 visual refresh
+
+- Replaces auto-scaled Notepad action labels with fixed-size type, so long labels do not balloon to fill the toolbar.
+- Gives toolbar and bottom actions compact spacing, rounded surfaces and one consistent slate / turquoise palette.
+- Reworks the startup card with a branded header, clearer progress track and a separated feature summary.
+- Keeps the existing editor, actions, and upstream interfaces; no new executor APIs or client inspection functions are added.
 
 Reversible patch for the exact original archive `DeX-Explorer-main (1).zip` supplied by the user. Original UI, module structure and editor are retained. The patch updates `main.lua`, `Lib.lua`, `Explorer.lua`, `ScriptViewer.lua`, `Properties.lua`, `ModelViewer.lua` and `SaveInstance.lua`. The Source Lab window and its button are removed. The existing source viewer passes its already-produced source string to a local SIRE text transformer before rendering it. It adds no extraction API, permission escalation, or bytecode access, and does not execute source during analysis. Use only code you own or have permission to inspect. Upstream code and external dependencies are not audited.
 

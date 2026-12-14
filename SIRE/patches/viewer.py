@@ -14,11 +14,55 @@ def patch(text, addon):
         text,n=re.subn(r'('+name+r'\.Size = UDim2\.new\([^\n]*,0,20\))',lambda m:m[0][:-3]+'32)',text)
         assert n==1,name
         anchor=name+'.BackgroundTransparency = 1'
-        text=once(text,anchor,anchor+'\n\t\t'+name+'.TextScaled = true\n\t\tlocal '+name+'Limit = Instance.new("UITextSizeConstraint", '+name+')\n\t\t'+name+'Limit.MaxTextSize = 15')
+        text=once(text,anchor,anchor+'\n\t\t'+name+'.TextScaled = false\n\t\t'+name+'.TextSize = 14\n\t\t'+name+'.Font = Enum.Font.GothamMedium\n\t\t'+name+'.AutoButtonColor = false')
     text=once(text,'execute.Position = UDim2.new(0,0,1,-20)','execute.Position = UDim2.new(0,0,1,-52)')
     text=once(text,'execute.Size = UDim2.new(0.5,0,0,20)','execute.Size = UDim2.new(0.5,0,0,30)')
     text=once(text,'clear.Position = UDim2.new(0.5,0,1,-20)','clear.Position = UDim2.new(0.5,0,1,-52)')
     text=once(text,'clear.Size = UDim2.new(0.5,0,0,20)','clear.Size = UDim2.new(0.5,0,0,30)')
+    text=once(text,'\t\tclear.MouseButton1Click:Connect(function()', '''		local palette = {
+			panel = Color3.fromRGB(20, 27, 39),
+			button = Color3.fromRGB(34, 47, 66),
+			buttonHover = Color3.fromRGB(46, 64, 88),
+			accent = Color3.fromRGB(42, 201, 190),
+			text = Color3.fromRGB(232, 241, 250),
+			muted = Color3.fromRGB(151, 174, 199),
+		}
+		window.GuiElems.Content.BackgroundColor3 = palette.panel
+		local function styleAction(button, primary)
+			button.BackgroundTransparency = 0
+			button.BackgroundColor3 = primary and palette.accent or palette.button
+			button.BorderSizePixel = 0
+			button.TextColor3 = primary and Color3.fromRGB(12, 27, 37) or palette.text
+			button.TextSize = 14
+			button.Font = Enum.Font.GothamMedium
+			button.AutoButtonColor = false
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(0, 7)
+			corner.Parent = button
+			button.MouseEnter:Connect(function()
+				button.BackgroundColor3 = primary and Color3.fromRGB(74, 222, 204) or palette.buttonHover
+			end)
+			button.MouseLeave:Connect(function()
+				button.BackgroundColor3 = primary and palette.accent or palette.button
+			end)
+		end
+		for _, action in ipairs({copy, save, dumpbtn, execute, clear}) do
+			styleAction(action, action == execute)
+		end
+		copy.Position = UDim2.new(0, 8, 0, 6)
+		copy.Size = UDim2.new(0.333, -12, 0, 26)
+		save.Position = UDim2.new(0.333, 4, 0, 6)
+		save.Size = UDim2.new(0.334, -8, 0, 26)
+		dumpbtn.Position = UDim2.new(0.667, 4, 0, 6)
+		dumpbtn.Size = UDim2.new(0.333, -12, 0, 26)
+		execute.Position = UDim2.new(0, 8, 1, -39)
+		execute.Size = UDim2.new(0.5, -12, 0, 30)
+		clear.Position = UDim2.new(0.5, 4, 1, -39)
+		clear.Size = UDim2.new(0.5, -12, 0, 30)
+		codeFrame.Frame.Position = UDim2.new(0, 0, 0, 38)
+		codeFrame.Frame.Size = UDim2.new(1, 0, 1, -84)
+
+		clear.MouseButton1Click:Connect(function()''')
     text=once(text,'\t\tclear.MouseButton1Click:Connect(function()\n\t\t\tcodeFrame:SetText("")\n\t\tend)', '''		statusLabel = Instance.new("TextLabel", window.GuiElems.Content)
 		statusLabel.Name = "SourceStatus"
 		statusLabel.Size = UDim2.new(1, -12, 0, 22)
