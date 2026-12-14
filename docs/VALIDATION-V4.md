@@ -1,5 +1,0 @@
-# Validation V4
-
-Official Luau CLI and luau-compile from the previously supplied luau source were used. See `tests/reports/summary.json` and the raw text logs. 6,962 generated stress cases passed: 6,720 small cases across 28 families, 104 large/deep/wide cases, 128 composite large cases and 10 paired budget refusals. Some test inputs are intentionally invalid or unsupported. 5,992 cases produced verified edits; 970 safely remained unchanged. The largest tested original source was 109,843 bytes. 473,528 token edits were checked by the stress suite (not distinct variables). The 33 semantic, 12 behavior and 24 regression fixtures also passed: 7,031 total test cases. Both generated Roblox bundles compiled using luau-compile; this does not establish live Roblox runtime/UI compatibility.
-
-Run `python run-tests.py --luau /path/to/luau --compiler /path/to/luau-compile` for all batches, or `--quick` for a smaller smoke test. Each batch writes logs; failing fixtures include original and transformed synthetic source. Reports are saved to `tests/reports/local` by default. The script stops on any nonzero exit or missing summary.

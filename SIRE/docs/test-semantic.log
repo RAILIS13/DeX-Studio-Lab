@@ -1,0 +1,34 @@
+PASS simple member
+PASS shadow distinct
+PASS global before declaration
+PASS initializer resolves outer
+PASS key untouched
+PASS long comments and strings
+PASS collision global
+PASS collision local
+PASS service
+PASS shadowed library
+PASS instance
+PASS camera
+PASS numeric loop
+PASS iterator
+PASS loop initializer outer
+PASS repeat scope
+PASS closure capture
+PASS event params
+PASS method implicit self
+PASS argument role
+PASS property flow
+PASS multiple returns
+PASS parallel assign
+PASS ambiguous branches
+PASS conditional consensus
+PASS compound assignment
+PASS typed input supported
+PASS interpolation unchanged
+PASS unsupported syntax unchanged
+PASS alias review
+PASS recursive function refs
+PASS long input guard
+PASS 500 source declarations
+33 semantic tests passed

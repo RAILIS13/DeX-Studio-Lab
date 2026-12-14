@@ -1,0 +1,13 @@
+PASS behavior shadow and closure (5 token edits)
+PASS behavior table keys (4 token edits)
+PASS behavior repeat scope (2 token edits)
+PASS behavior parallel assignment (8 token edits)
+PASS behavior local initializer (4 token edits)
+PASS behavior nested iterator (5 token edits)
+PASS behavior conditional expression (2 token edits)
+PASS behavior recursive function (2 token edits)
+PASS behavior function parameter role (5 token edits)
+PASS behavior multivalue pcall (4 token edits)
+PASS behavior compound assignment (3 token edits)
+PASS behavior exponent literal (2 token edits)
+12 behavioral tests passed

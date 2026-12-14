@@ -1,7 +1,1 @@
-__pycache__/
-*.pyc
-.env
-.env.*
-*.key
-*.pem
-tests/reports/local/
+/out.lua
