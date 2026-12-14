@@ -274,6 +274,7 @@ local function main()
 	Explorer.ViewWidth = 0
 	Explorer.Index = 0
 	Explorer.EntryIndent = 20
+	Explorer.RowHeight = service.UserInputService.TouchEnabled and 28 or 20
 	Explorer.FreeWidth = 32
 	Explorer.GuiElems = {}
 
@@ -309,7 +310,7 @@ local function main()
 	end
 
 	Explorer.UpdateView = function()
-		local maxNodes = math.ceil(treeFrame.AbsoluteSize.Y / 20)
+		local maxNodes = math.ceil(treeFrame.AbsoluteSize.Y / Explorer.RowHeight)
 		local maxX = treeFrame.AbsoluteSize.X
 		local totalWidth = Explorer.ViewWidth + Explorer.FreeWidth
 
@@ -399,15 +400,16 @@ local function main()
 				if (isSearching and not searchResults[n]) or n.Del then continue end
 
 				if useNameWidth then
-					local nameWidth = n.NameWidth
+					local nameWidth = n.NameWidthLanguage == Main.GetUILanguage() and n.NameWidth or nil
 					if not nameWidth then
-						local objName = tostring(n.Obj)
+						local objName = Main.DisplayObjectName(n.Obj)
 						nameWidth = nameCache[objName]
 						if not nameWidth then
 							nameWidth = getTextSize(textServ,objName,14,font,size).X
 							nameCache[objName] = nameWidth
 						end
 						n.NameWidth = nameWidth
+						 n.NameWidthLanguage = Main.GetUILanguage()
 					end
 					if nameWidth > maxNameWidth then
 						maxNameWidth = nameWidth
@@ -441,7 +443,7 @@ local function main()
 		Explorer.UpdateView()
 	end
 
-	Explorer.StartDrag = function(offX,offY)
+	Explorer.StartDrag = function(offX,offY,touchOwner)
 		if Explorer.Dragging then return end
 		for i,v in next, selection.List do
 			local Obj = v.Obj
@@ -479,16 +481,24 @@ local function main()
 		dragOutline.Parent = treeFrame
 
 		local mouse = Main.Mouse or service.Players.LocalPlayer:GetMouse()
+		local function position()
+			return touchOwner and touchOwner.Position or Vector2.new(mouse.X,mouse.Y)
+		end
+		local function hits(entry)
+			if touchOwner then return Lib.TouchGesture.inside(entry,position()) and Lib.TouchGesture.inside(treeFrame,position()) end
+			return Lib.CheckMouseInGui(entry)
+		end
 		local function move()
-			local posX = mouse.X - offX
-			local posY = mouse.Y - offY
+			local pos = position()
+			local posX = pos.X - offX
+			local posY = pos.Y - offY
 			dragTree.Position = UDim2.new(0,posX,0,posY)
 
 			for i = 1,#listEntries do
 				local entry = listEntries[i]
-				if Lib.CheckMouseInGui(entry) then
+				if hits(entry) then
 					dragOutline.Position = UDim2.new(0,entry.Indent.Position.X.Offset-scrollH.Index,0,entry.Position.Y.Offset)
-					dragOutline.Size = UDim2.new(0,entry.Size.X.Offset-entry.Indent.Position.X.Offset,0,20)
+					dragOutline.Size = UDim2.new(0,entry.Size.X.Offset-entry.Indent.Position.X.Offset,0,Explorer.RowHeight)
 					dragOutline.Visible = true
 					return
 				end
@@ -498,24 +508,33 @@ local function main()
 		move()
 
 		local input = service.UserInputService
-		local mouseEvent,releaseEvent
+		local mouseEvent,releaseEvent,focusEvent
+		local closed = false
 
 		mouseEvent = input.InputChanged:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			if (touchOwner and input == touchOwner) or (not touchOwner and input.UserInputType == Enum.UserInputType.MouseMovement) then
 				move()
 			end
 		end)
 
+		local function cleanup()
+			if closed then return false end
+			closed = true
+			if releaseEvent then releaseEvent:Disconnect() end
+			if mouseEvent then mouseEvent:Disconnect() end
+			if focusEvent then focusEvent:Disconnect() end
+			newGui:Destroy()
+			dragOutline:Destroy()
+			Explorer.Dragging = false
+			return true
+		end
+		focusEvent = input.WindowFocusReleased:Connect(cleanup)
 		releaseEvent = input.InputEnded:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-				releaseEvent:Disconnect()
-				mouseEvent:Disconnect()
-				newGui:Destroy()
-				dragOutline:Destroy()
-				Explorer.Dragging = false
+			if (touchOwner and input == touchOwner) or (not touchOwner and input.UserInputType == Enum.UserInputType.MouseButton1) then
+				if not cleanup() or input.UserInputState == Enum.UserInputState.Cancel then return end
 
 				for i = 1,#listEntries do
-					if Lib.CheckMouseInGui(listEntries[i]) then
+					if hits(listEntries[i]) then
 						local node = tree[i + Explorer.Index]
 						if node then
 							if selection.Map[node] then return end
@@ -532,17 +551,18 @@ local function main()
 				end
 			end
 		end)
+		return cleanup
 	end
 
 	Explorer.NewListEntry = function(index)
 		local newEntry = entryTemplate:Clone()
-		newEntry.Position = UDim2.new(0,0,0,20*(index-1))
+		newEntry.Position = UDim2.new(0,0,0,Explorer.RowHeight*(index-1))
 
 		local isRenaming = false
 
 		newEntry.InputBegan:Connect(function(input)
 			local node = tree[index + Explorer.Index]
-			if not node or selection.Map[node] or (input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch) then return end
+			if not node or selection.Map[node] or input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
 
 			newEntry.Indent.BackgroundColor3 = Settings.Theme.Button
 			newEntry.Indent.BorderSizePixel = 0
@@ -551,7 +571,7 @@ local function main()
 
 		newEntry.InputEnded:Connect(function(input)
 			local node = tree[index + Explorer.Index]
-			if not node or selection.Map[node] or (input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch) then return end
+			if not node or selection.Map[node] or input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
 
 			newEntry.Indent.BackgroundTransparency = 1
 		end)
@@ -565,7 +585,7 @@ local function main()
 		end)
 
 		newEntry.InputBegan:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			if input.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputState == Enum.UserInputState.Begin and Lib.TouchGesture.inside(newEntry,input.Position) and not Lib.TouchGesture.inside(newEntry.Indent.Expand,input.Position) then
 				local releaseEvent, mouseEvent
 
 				local mouse = Main.Mouse or plr:GetMouse()
@@ -583,14 +603,14 @@ local function main()
 				local listOffsetY = startY - treeFrame.AbsolutePosition.Y
 
 				releaseEvent = service.UserInputService.InputEnded:Connect(function(input)
-					if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+					if input.UserInputType == Enum.UserInputType.MouseButton1 then
 						releaseEvent:Disconnect()
 						mouseEvent:Disconnect()
 					end
 				end)
 
 				mouseEvent = service.UserInputService.InputChanged:Connect(function(input)
-					if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+					if input.UserInputType == Enum.UserInputType.MouseMovement then
 						local currentX, currentY
 
 						if input.UserInputType == Enum.UserInputType.Touch then
@@ -622,7 +642,7 @@ local function main()
 
 		newEntry.Indent.Expand.InputBegan:Connect(function(input)
 			local node = tree[index + Explorer.Index]
-			if not node or (input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch) then return end
+			if not node or input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
 
 			if input.UserInputType == Enum.UserInputType.Touch then
 				Explorer.MiscIcons:DisplayByKey(newEntry.Indent.Expand.Icon, expanded[node] and "Collapse_Over" or "Expand_Over")
@@ -633,7 +653,7 @@ local function main()
 
 		newEntry.Indent.Expand.InputEnded:Connect(function(input)
 			local node = tree[index + Explorer.Index]
-			if not node or (input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch) then return end
+			if not node or input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
 
 			if input.UserInputType == Enum.UserInputType.Touch then
 				Explorer.MiscIcons:DisplayByKey(newEntry.Indent.Expand.Icon, expanded[node] and "Collapse" or "Expand")
@@ -642,21 +662,28 @@ local function main()
 			end
 		end)
 
-		newEntry.Indent.Expand.MouseButton1Down:Connect(function()
+		local function toggleExpand()
 			local node = tree[index + Explorer.Index]
 			if not node or #node == 0 then return end
 
 			expanded[node] = not expanded[node]
 			Explorer.Update()
 			Explorer.Refresh()
+		end
+		newEntry.Indent.Expand.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputState == Enum.UserInputState.Begin and Lib.TouchGesture.inside(newEntry.Indent.Expand,input.Position) then toggleExpand() end
 		end)
+		Lib.TouchGesture.bind(newEntry.Indent.Expand,service.UserInputService,{
+			begin=function() return tree[index+Explorer.Index] end,
+			tap=function(_,node) if node and node==tree[index+Explorer.Index] then toggleExpand() end end
+		})
 
 		newEntry.Parent = treeFrame
 		return newEntry
 	end
 
 	Explorer.Refresh = function()
-		local maxNodes = math.max(math.ceil((treeFrame.AbsoluteSize.Y) / 20), 0)	
+		local maxNodes = math.max(math.ceil((treeFrame.AbsoluteSize.Y) / Explorer.RowHeight), 0)	
 		local renameNodeVisible = false
 		local isa = game.IsA
 
@@ -671,8 +698,8 @@ local function main()
 
 				entry.Visible = true
 				entry.Position = UDim2.new(0,-scrollH.Index,0,entry.Position.Y.Offset)
-				entry.Size = UDim2.new(0,Explorer.ViewWidth,0,20)
-				entry.Indent.EntryName.Text = tostring(node.Obj)
+				entry.Size = UDim2.new(0,Explorer.ViewWidth,0,Explorer.RowHeight)
+				entry.Indent.EntryName.Text = Main.DisplayObjectName(node.Obj)
 				entry.Indent.Position = UDim2.new(0,depth,0,0)
 				entry.Indent.Size = UDim2.new(1,-depth,1,0)
 
@@ -685,8 +712,9 @@ local function main()
 					entry.Indent.BorderSizePixel = 0
 					entry.Indent.BackgroundTransparency = 0
 				else
-					if Lib.CheckMouseInGui(entry) then
+					if service.UserInputService:GetLastInputType() ~= Enum.UserInputType.Touch and Lib.CheckMouseInGui(entry) then
 						entry.Indent.BackgroundColor3 = Settings.Theme.Button
+						entry.Indent.BackgroundTransparency = 0
 					else
 						entry.Indent.BackgroundTransparency = 1
 					end
@@ -699,7 +727,7 @@ local function main()
 				end
 
 				if #node > 0 and expanded[node] ~= 0 then
-					if Lib.CheckMouseInGui(entry.Indent.Expand) then
+					if service.UserInputService:GetLastInputType() ~= Enum.UserInputType.Touch and Lib.CheckMouseInGui(entry.Indent.Expand) then
 						Explorer.MiscIcons:DisplayByKey(entry.Indent.Expand.Icon, expanded[node] and "Collapse_Over" or "Expand_Over")
 					else
 						Explorer.MiscIcons:DisplayByKey(entry.Indent.Expand.Icon, expanded[node] and "Collapse" or "Expand")
@@ -2212,16 +2240,30 @@ return search]==]
 
 	Explorer.InitEntryTemplate = function()
 		entryTemplate = create({
-			{1,"TextButton",{AutoButtonColor=false,BackgroundColor3=Color3.new(0,0,0),BackgroundTransparency=1,BorderColor3=Color3.new(0,0,0),Font=3,Name="Entry",Position=UDim2.new(0,1,0,1),Size=UDim2.new(0,250,0,20),Text="",TextSize=14,}},
+			{1,"TextButton",{AutoButtonColor=false,BackgroundColor3=Color3.new(0,0,0),BackgroundTransparency=1,BorderColor3=Color3.new(0,0,0),Font=3,Name="Entry",Position=UDim2.new(0,1,0,1),Size=UDim2.new(0,250,0,Explorer.RowHeight),Text="",TextSize=14,}},
 			{2,"Frame",{BackgroundColor3=Color3.new(0.04313725605607,0.35294118523598,0.68627452850342),BackgroundTransparency=1,BorderColor3=Color3.new(0.33725491166115,0.49019610881805,0.73725491762161),BorderSizePixel=0,Name="Indent",Parent={1},Position=UDim2.new(0,20,0,0),Size=UDim2.new(1,-20,1,0),}},
 			{3,"TextLabel",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,Font=3,Name="EntryName",Parent={2},Position=UDim2.new(0,26,0,0),Size=UDim2.new(1,-26,1,0),Text="Workspace",TextColor3=Color3.new(0.86274516582489,0.86274516582489,0.86274516582489),TextSize=14,TextXAlignment=0,}},
-			{4,"TextButton",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,ClipsDescendants=true,Font=3,Name="Expand",Parent={2},Position=UDim2.new(0,-20,0,0),Size=UDim2.new(0,20,0,20),Text="",TextSize=14,}},
-			{5,"ImageLabel",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,Image="rbxassetid://5642383285",ImageRectOffset=Vector2.new(144,16),ImageRectSize=Vector2.new(16,16),Name="Icon",Parent={4},Position=UDim2.new(0,2,0,2),ScaleType=4,Size=UDim2.new(0,16,0,16),}},
-			{6,"ImageLabel",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,ImageRectOffset=Vector2.new(304,0),ImageRectSize=Vector2.new(16,16),Name="Icon",Parent={2},Position=UDim2.new(0,4,0,2),ScaleType=4,Size=UDim2.new(0,16,0,16),}},
+			{4,"TextButton",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,ClipsDescendants=true,Font=3,Name="Expand",Parent={2},Position=UDim2.new(0,-20,0,0),Size=UDim2.new(0,20,0,Explorer.RowHeight),Text="",TextSize=14,}},
+			{5,"ImageLabel",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,Image="rbxassetid://5642383285",ImageRectOffset=Vector2.new(144,16),ImageRectSize=Vector2.new(16,16),Name="Icon",Parent={4},Position=UDim2.new(0,2,0,math.floor((Explorer.RowHeight-16)/2)),ScaleType=4,Size=UDim2.new(0,16,0,16),}},
+			{6,"ImageLabel",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,ImageRectOffset=Vector2.new(304,0),ImageRectSize=Vector2.new(16,16),Name="Icon",Parent={2},Position=UDim2.new(0,4,0,math.floor((Explorer.RowHeight-16)/2)),ScaleType=4,Size=UDim2.new(0,16,0,16),}},
 		})
 
 		local sys = Lib.ClickSystem.new()
 		sys.AllowedButtons = {1,2}
+		sys.TouchAccept=function(item,pos) return not Explorer.Dragging and not Lib.TouchGesture.inside(item.Indent.Expand,pos) end
+		sys.TouchIdentity=function(item) local i=table.find(listEntries,item); return i and tree[i+Explorer.Index] end
+		sys.TouchDragStart=function(item,input,node,dx,dy)
+			local i=table.find(listEntries,item)
+			if not i or not node or tree[i+Explorer.Index]~=node or Explorer.Dragging then return nil end
+			if not selection.Map[node] then selection:Set(node); selection.Piviot=node; Explorer.Refresh() end
+			return Explorer.StartDrag(input.Position.X-dx-treeFrame.AbsolutePosition.X,input.Position.Y-dy-treeFrame.AbsolutePosition.Y,input)
+		end
+		sys.TouchPanStart=function() return {x=scrollH.Index,y=scrollV.Index} end
+		sys.TouchPan=function(dx,dy,start)
+			if not start or Explorer.Dragging then return end
+			scrollV:ScrollTo(start.y-math.round(dy/Explorer.RowHeight))
+			scrollH:ScrollTo(start.x-math.round(dx))
+		end
 		sys.OnDown:Connect(function(item,combo,button)
 			local ind = table.find(listEntries,item)
 			if not ind then return end
@@ -2313,6 +2355,7 @@ return search]==]
 					Explorer.Refresh()
 				end
 
+				if position then return end -- completed touch tap
 				local id = sys.ClickId
 				Lib.FastWait(sys.ComboTime)
 				if combo == 1 and id == sys.ClickId and sys.IsRenaming and selection.Map[node] then

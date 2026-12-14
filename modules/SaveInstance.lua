@@ -75,7 +75,7 @@ local function main()
 		
 		label.Gui.Parent = frame.Gui
 		label.Gui.Size = UDim2.new(1, 0,1, -15)
-		label.Gui.Text = title
+		Main.BindUIText(label.Gui,title)
 		label.TextTruncate = Enum.TextTruncate.AtEnd
 		
 		checkbox:SetState(default)
@@ -122,7 +122,7 @@ local function main()
 
 		label.Parent = frame.Gui
 		label.Size = UDim2.new(1, 0,1, -15)
-		label.Text = title
+		Main.BindUIText(label.Gui or label,title)
 		label.TextTruncate = Enum.TextTruncate.AtEnd
 
 		textbox.Text = default
@@ -263,7 +263,7 @@ local function main()
 		LabelButton.Gui.Parent = window.GuiElems.Content
 		LabelButton.Size = UDim2.new(1,0, 0,20)
 		LabelButton.Position = UDim2.new(0,0, 1,-20)
-		LabelButton.Gui.Text = "Save"
+		Main.BindUIText(LabelButton.Gui,"Save")
 		LabelButton.Gui.TextXAlignment = Enum.TextXAlignment.Center
 		
 		local Button = Instance.new("TextButton")

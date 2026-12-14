@@ -624,7 +624,7 @@ local function main()
 
 				local visible
 				if searchText and depth == 1 then
-					if find(lower(propName),searchText,1,true) then
+					if find(lower(propName),searchText,1,true) or (not prop.IsAttribute and find(lower(Main.DisplayPropertyName(propName)),searchText,1,true)) then
 						visible = true
 					end
 				else
@@ -644,6 +644,7 @@ local function main()
 						local nameArr = subName and stringSplit(subName,".")
 						local displayName = prop.DisplayName or (nameArr and nameArr[#nameArr]) or propName
 
+						if not prop.IsAttribute then displayName = Main.DisplayPropertyName(displayName) end
 						local nameWidth = nameWidthCache[displayName]
 						if not nameWidth then nameWidth = getTextSize(textServ,displayName,14,font,size).X nameWidthCache[displayName] = nameWidth end
 
@@ -936,10 +937,10 @@ local function main()
 		end
 		context:Clear()
 
-		context:Add({Name = "Edit", OnClick = function()
+		context:Add({Name = "Edit", Localize = true, OnClick = function()
 			Properties.DisplayAddAttributeWindow(prop)
 		end})
-		context:Add({Name = "Delete", OnClick = function()
+		context:Add({Name = "Delete", Localize = true, OnClick = function()
 			Properties.SetProp(prop,nil,true)
 			Properties.ShowExplorerProps()
 		end})
@@ -958,7 +959,7 @@ local function main()
 
 			local saveButton = Lib.Button.new()
 			local nameLabel = Lib.Label.new()
-			nameLabel.Text = "Name"
+			Main.BindUIText(nameLabel,"Name")
 			nameLabel.Position = UDim2.new(0,30,0,10)
 			nameLabel.Size = UDim2.new(0,40,0,20)
 			win:Add(nameLabel)
@@ -972,7 +973,7 @@ local function main()
 			end)
 
 			local typeLabel = Lib.Label.new()
-			typeLabel.Text = "Type"
+			Main.BindUIText(typeLabel,"Type")
 			typeLabel.Position = UDim2.new(0,30,0,40)
 			typeLabel.Size = UDim2.new(0,40,0,20)
 			win:Add(typeLabel)
@@ -993,7 +994,7 @@ local function main()
 			win:Add(errorLabel,"Error")
 
 			local cancelButton = Lib.Button.new()
-			cancelButton.Text = "Cancel"
+			Main.BindUIText(cancelButton,"Cancel")
 			cancelButton.Position = UDim2.new(1,-97,1,-25)
 			cancelButton.Size = UDim2.new(0,92,0,20)
 			cancelButton.OnClick:Connect(function()
@@ -1001,7 +1002,7 @@ local function main()
 			end)
 			win:Add(cancelButton)
 
-			saveButton.Text = "Save"
+			Main.BindUIText(saveButton,"Save")
 			saveButton.Position = UDim2.new(0,5,1,-25)
 			saveButton.Size = UDim2.new(0,92,0,20)
 			saveButton.OnClick:Connect(function()
@@ -1427,6 +1428,7 @@ local function main()
 						nameFrame.Visible = false
 						valueFrame.Visible = false
 						guiElems.RowButton.Visible = true
+						guiElems.RowButton.Text = Main.UIText("Add Attribute")
 					end
 				else
 					-- Revert special row stuff
@@ -1444,7 +1446,7 @@ local function main()
 						entry.BackgroundColor3 = Settings.Theme.Main1
 						valueFrame.Visible = false
 
-						propNameBox.Text = prop.CategoryName
+						propNameBox.Text = Main.DisplayPropertyName(prop.CategoryName)
 						propNameBox.Font = Enum.Font.SourceSansBold
 						expand.Visible = true
 						propNameBox.TextColor3 = Settings.Theme.Text
@@ -1454,7 +1456,7 @@ local function main()
 
 						local showingAttrs = Settings.Properties.ShowAttributes
 						toggleAttributes.Position = UDim2.new(1,-85-leftOffset,0,0)
-						toggleAttributes.Text = (showingAttrs and "[Setting: ON]" or "[Setting: OFF]")
+						toggleAttributes.Text = Main.UIText(showingAttrs and "[Setting: ON]" or "[Setting: OFF]")
 						toggleAttributes.TextColor3 = Settings.Theme.Text
 						toggleAttributes.Visible = (prop.CategoryName == "Attributes")
 					else
@@ -1480,7 +1482,7 @@ local function main()
 						end
 
 						local nameArr = stringSplit(gName,".")
-						propNameBox.Text = prop.DisplayName or nameArr[#nameArr]
+						propNameBox.Text = prop.IsAttribute and (prop.DisplayName or nameArr[#nameArr]) or Main.DisplayPropertyName(prop.DisplayName or nameArr[#nameArr])
 						propNameBox.Font = Enum.Font.SourceSans
 						entry.BackgroundColor3 = Settings.Theme.Main2
 						valueFrame.Visible = true

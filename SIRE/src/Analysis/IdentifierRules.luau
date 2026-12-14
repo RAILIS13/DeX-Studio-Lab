@@ -6,7 +6,7 @@ local function clean(s)
     return s
 end
 local function generic(v)
-    return v:match('^[vualp]%d+$') or v:match('^var_?%d+$') or v:match('^arg_?%d+$') or v:match('^tmp_?%d+$') or v:match('^local_?%d+$')
+    return v:match('^[vualp]%d+$') or v:match('^[vualp]_[ualp]_%d+$') or v:match('^[vualp]_%d+$') or v:match('^var_?%d+$') or v:match('^arg_?%d+$') or v:match('^tmp_?%d+$') or v:match('^local_?%d+$')
 end
 local function literal(t)
     if t and t.kind=='string' then return t.value:match('^["\']([%w_ ]+)["\']$') end

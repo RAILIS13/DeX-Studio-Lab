@@ -1119,6 +1119,7 @@ local function main()
 	Explorer.ViewWidth = 0
 	Explorer.Index = 0
 	Explorer.EntryIndent = 20
+	Explorer.RowHeight = service.UserInputService.TouchEnabled and 28 or 20
 	Explorer.FreeWidth = 32
 	Explorer.GuiElems = {}
 
@@ -1154,7 +1155,7 @@ local function main()
 	end
 
 	Explorer.UpdateView = function()
-		local maxNodes = math.ceil(treeFrame.AbsoluteSize.Y / 20)
+		local maxNodes = math.ceil(treeFrame.AbsoluteSize.Y / Explorer.RowHeight)
 		local maxX = treeFrame.AbsoluteSize.X
 		local totalWidth = Explorer.ViewWidth + Explorer.FreeWidth
 
@@ -1244,15 +1245,16 @@ local function main()
 				if (isSearching and not searchResults[n]) or n.Del then continue end
 
 				if useNameWidth then
-					local nameWidth = n.NameWidth
+					local nameWidth = n.NameWidthLanguage == Main.GetUILanguage() and n.NameWidth or nil
 					if not nameWidth then
-						local objName = tostring(n.Obj)
+						local objName = Main.DisplayObjectName(n.Obj)
 						nameWidth = nameCache[objName]
 						if not nameWidth then
 							nameWidth = getTextSize(textServ,objName,14,font,size).X
 							nameCache[objName] = nameWidth
 						end
 						n.NameWidth = nameWidth
+						 n.NameWidthLanguage = Main.GetUILanguage()
 					end
 					if nameWidth > maxNameWidth then
 						maxNameWidth = nameWidth
@@ -1286,7 +1288,7 @@ local function main()
 		Explorer.UpdateView()
 	end
 
-	Explorer.StartDrag = function(offX,offY)
+	Explorer.StartDrag = function(offX,offY,touchOwner)
 		if Explorer.Dragging then return end
 		for i,v in next, selection.List do
 			local Obj = v.Obj
@@ -1324,16 +1326,24 @@ local function main()
 		dragOutline.Parent = treeFrame
 
 		local mouse = Main.Mouse or service.Players.LocalPlayer:GetMouse()
+		local function position()
+			return touchOwner and touchOwner.Position or Vector2.new(mouse.X,mouse.Y)
+		end
+		local function hits(entry)
+			if touchOwner then return Lib.TouchGesture.inside(entry,position()) and Lib.TouchGesture.inside(treeFrame,position()) end
+			return Lib.CheckMouseInGui(entry)
+		end
 		local function move()
-			local posX = mouse.X - offX
-			local posY = mouse.Y - offY
+			local pos = position()
+			local posX = pos.X - offX
+			local posY = pos.Y - offY
 			dragTree.Position = UDim2.new(0,posX,0,posY)
 
 			for i = 1,#listEntries do
 				local entry = listEntries[i]
-				if Lib.CheckMouseInGui(entry) then
+				if hits(entry) then
 					dragOutline.Position = UDim2.new(0,entry.Indent.Position.X.Offset-scrollH.Index,0,entry.Position.Y.Offset)
-					dragOutline.Size = UDim2.new(0,entry.Size.X.Offset-entry.Indent.Position.X.Offset,0,20)
+					dragOutline.Size = UDim2.new(0,entry.Size.X.Offset-entry.Indent.Position.X.Offset,0,Explorer.RowHeight)
 					dragOutline.Visible = true
 					return
 				end
@@ -1343,24 +1353,33 @@ local function main()
 		move()
 
 		local input = service.UserInputService
-		local mouseEvent,releaseEvent
+		local mouseEvent,releaseEvent,focusEvent
+		local closed = false
 
 		mouseEvent = input.InputChanged:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.MouseMovement then
+			if (touchOwner and input == touchOwner) or (not touchOwner and input.UserInputType == Enum.UserInputType.MouseMovement) then
 				move()
 			end
 		end)
 
+		local function cleanup()
+			if closed then return false end
+			closed = true
+			if releaseEvent then releaseEvent:Disconnect() end
+			if mouseEvent then mouseEvent:Disconnect() end
+			if focusEvent then focusEvent:Disconnect() end
+			newGui:Destroy()
+			dragOutline:Destroy()
+			Explorer.Dragging = false
+			return true
+		end
+		focusEvent = input.WindowFocusReleased:Connect(cleanup)
 		releaseEvent = input.InputEnded:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.MouseButton1 then
-				releaseEvent:Disconnect()
-				mouseEvent:Disconnect()
-				newGui:Destroy()
-				dragOutline:Destroy()
-				Explorer.Dragging = false
+			if (touchOwner and input == touchOwner) or (not touchOwner and input.UserInputType == Enum.UserInputType.MouseButton1) then
+				if not cleanup() or input.UserInputState == Enum.UserInputState.Cancel then return end
 
 				for i = 1,#listEntries do
-					if Lib.CheckMouseInGui(listEntries[i]) then
+					if hits(listEntries[i]) then
 						local node = tree[i + Explorer.Index]
 						if node then
 							if selection.Map[node] then return end
@@ -1377,11 +1396,12 @@ local function main()
 				end
 			end
 		end)
+		return cleanup
 	end
 
 	Explorer.NewListEntry = function(index)
 		local newEntry = entryTemplate:Clone()
-		newEntry.Position = UDim2.new(0,0,0,20*(index-1))
+		newEntry.Position = UDim2.new(0,0,0,Explorer.RowHeight*(index-1))
 
 		local isRenaming = false
 
@@ -1508,7 +1528,7 @@ local function main()
 	end
 
 	Explorer.Refresh = function()
-		local maxNodes = math.max(math.ceil((treeFrame.AbsoluteSize.Y) / 20), 0)	
+		local maxNodes = math.max(math.ceil((treeFrame.AbsoluteSize.Y) / Explorer.RowHeight), 0)	
 		local renameNodeVisible = false
 		local isa = game.IsA
 
@@ -1523,8 +1543,8 @@ local function main()
 
 				entry.Visible = true
 				entry.Position = UDim2.new(0,-scrollH.Index,0,entry.Position.Y.Offset)
-				entry.Size = UDim2.new(0,Explorer.ViewWidth,0,20)
-				entry.Indent.EntryName.Text = tostring(node.Obj)
+				entry.Size = UDim2.new(0,Explorer.ViewWidth,0,Explorer.RowHeight)
+				entry.Indent.EntryName.Text = Main.DisplayObjectName(node.Obj)
 				entry.Indent.Position = UDim2.new(0,depth,0,0)
 				entry.Indent.Size = UDim2.new(1,-depth,1,0)
 
@@ -3065,22 +3085,28 @@ return search]==]
 
 	Explorer.InitEntryTemplate = function()
 		entryTemplate = create({
-			{1,"TextButton",{AutoButtonColor=false,BackgroundColor3=Color3.new(0,0,0),BackgroundTransparency=1,BorderColor3=Color3.new(0,0,0),Font=3,Name="Entry",Position=UDim2.new(0,1,0,1),Size=UDim2.new(0,250,0,20),Text="",TextSize=14,}},
+			{1,"TextButton",{AutoButtonColor=false,BackgroundColor3=Color3.new(0,0,0),BackgroundTransparency=1,BorderColor3=Color3.new(0,0,0),Font=3,Name="Entry",Position=UDim2.new(0,1,0,1),Size=UDim2.new(0,250,0,Explorer.RowHeight),Text="",TextSize=14,}},
 			{2,"Frame",{BackgroundColor3=Color3.new(0.04313725605607,0.35294118523598,0.68627452850342),BackgroundTransparency=1,BorderColor3=Color3.new(0.33725491166115,0.49019610881805,0.73725491762161),BorderSizePixel=0,Name="Indent",Parent={1},Position=UDim2.new(0,20,0,0),Size=UDim2.new(1,-20,1,0),}},
 			{3,"TextLabel",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,Font=3,Name="EntryName",Parent={2},Position=UDim2.new(0,26,0,0),Size=UDim2.new(1,-26,1,0),Text="Workspace",TextColor3=Color3.new(0.86274516582489,0.86274516582489,0.86274516582489),TextSize=14,TextXAlignment=0,}},
-			{4,"TextButton",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,ClipsDescendants=true,Font=3,Name="Expand",Parent={2},Position=UDim2.new(0,-20,0,0),Size=UDim2.new(0,20,0,20),Text="",TextSize=14,}},
-			{5,"ImageLabel",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,Image="rbxassetid://5642383285",ImageRectOffset=Vector2.new(144,16),ImageRectSize=Vector2.new(16,16),Name="Icon",Parent={4},Position=UDim2.new(0,2,0,2),ScaleType=4,Size=UDim2.new(0,16,0,16),}},
-			{6,"ImageLabel",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,ImageRectOffset=Vector2.new(304,0),ImageRectSize=Vector2.new(16,16),Name="Icon",Parent={2},Position=UDim2.new(0,4,0,2),ScaleType=4,Size=UDim2.new(0,16,0,16),}},
+			{4,"TextButton",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,ClipsDescendants=true,Font=3,Name="Expand",Parent={2},Position=UDim2.new(0,-20,0,0),Size=UDim2.new(0,20,0,Explorer.RowHeight),Text="",TextSize=14,}},
+			{5,"ImageLabel",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,Image="rbxassetid://5642383285",ImageRectOffset=Vector2.new(144,16),ImageRectSize=Vector2.new(16,16),Name="Icon",Parent={4},Position=UDim2.new(0,2,0,math.floor((Explorer.RowHeight-16)/2)),ScaleType=4,Size=UDim2.new(0,16,0,16),}},
+			{6,"ImageLabel",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,ImageRectOffset=Vector2.new(304,0),ImageRectSize=Vector2.new(16,16),Name="Icon",Parent={2},Position=UDim2.new(0,4,0,math.floor((Explorer.RowHeight-16)/2)),ScaleType=4,Size=UDim2.new(0,16,0,16),}},
 		})
 
 		local sys = Lib.ClickSystem.new()
 		sys.AllowedButtons = {1,2}
-		sys.TouchAccept=function(item,pos) return not Lib.TouchGesture.inside(item.Indent.Expand,pos) end
+		sys.TouchAccept=function(item,pos) return not Explorer.Dragging and not Lib.TouchGesture.inside(item.Indent.Expand,pos) end
 		sys.TouchIdentity=function(item) local i=table.find(listEntries,item); return i and tree[i+Explorer.Index] end
+		sys.TouchDragStart=function(item,input,node,dx,dy)
+			local i=table.find(listEntries,item)
+			if not i or not node or tree[i+Explorer.Index]~=node or Explorer.Dragging then return nil end
+			if not selection.Map[node] then selection:Set(node); selection.Piviot=node; Explorer.Refresh() end
+			return Explorer.StartDrag(input.Position.X-dx-treeFrame.AbsolutePosition.X,input.Position.Y-dy-treeFrame.AbsolutePosition.Y,input)
+		end
 		sys.TouchPanStart=function() return {x=scrollH.Index,y=scrollV.Index} end
 		sys.TouchPan=function(dx,dy,start)
-			if not start then return end
-			scrollV:ScrollTo(start.y-math.round(dy/20))
+			if not start or Explorer.Dragging then return end
+			scrollV:ScrollTo(start.y-math.round(dy/Explorer.RowHeight))
 			scrollH:ScrollTo(start.x-math.round(dx))
 		end
 		sys.OnDown:Connect(function(item,combo,button)
@@ -3502,6 +3528,15 @@ end
 
 local function main()
 	local Lib = {}
+	Lib.GestureMode = (function()
+-- Decide once when the movement crosses the threshold; never convert scrolling to drag.
+local Mode={}
+function Mode.choose(previous,elapsed,canDrag)
+    return previous or (canDrag and elapsed>=0.45 and 'drag' or 'scroll')
+end
+return Mode
+
+	end)()
 	Lib.TouchGesture = (function()
 -- Shared input ownership for GUI controls; no game data access.
 local Gesture = {}
@@ -3558,7 +3593,7 @@ function Gesture.bind(gui,uis,callbacks)
             if changed.UserInputState==Enum.UserInputState.Cancel or not gui.Parent then cancel(); return end
             local p=changed.Position
             local owned,moved=state:move(changed,p.X,p.Y)
-            if owned and moved and callbacks.pan then callbacks.pan(p.X-state.x,p.Y-state.y,context) end
+            if owned and moved and callbacks.pan then callbacks.pan(p.X-state.x,p.Y-state.y,context,changed,os.clock()-startTime) end
         end)
         active[2]=uis.InputEnded:Connect(function(ended)
             if ended~=state.owner then return end
@@ -3566,7 +3601,9 @@ function Gesture.bind(gui,uis,callbacks)
             local valid=ended.UserInputState~=Enum.UserInputState.Cancel and inside(gui,p)
             local _,tap=state:finish(ended,p.X,p.Y,valid)
             clean()
-            if tap and callbacks.tap then callbacks.tap(ended,context,os.clock()-startTime) end
+            if ended.UserInputState==Enum.UserInputState.Cancel then
+                if callbacks.cancel then callbacks.cancel(context) end
+            elseif tap and callbacks.tap then callbacks.tap(ended,context,os.clock()-startTime) end
         end)
         active[3]=gui:GetPropertyChangedSignal('Visible'):Connect(function() if not gui.Visible then cancel() end end)
         active[4]=uis.WindowFocusReleased:Connect(cancel)
@@ -4019,7 +4056,7 @@ return Gesture
 
 			local saveButton = Lib.Button.new()
 			local nameLabel = Lib.Label.new()
-			nameLabel.Text = "Name"
+			Main.BindUIText(nameLabel,"Name")
 			nameLabel.Position = UDim2.new(0,30,0,10)
 			nameLabel.Size = UDim2.new(0,40,0,20)
 			win:Add(nameLabel)
@@ -4045,7 +4082,7 @@ return Gesture
 
 			local cancelButton = Lib.Button.new()
 			cancelButton.AnchorPoint = Vector2.new(1,1)
-			cancelButton.Text = "Cancel"
+			Main.BindUIText(cancelButton,"Cancel")
 			cancelButton.Position = UDim2.new(1,-5,1,-5)
 			cancelButton.Size = UDim2.new(0.5,-10,0,20)
 			cancelButton.OnClick:Connect(function()
@@ -4053,7 +4090,7 @@ return Gesture
 			end)
 			win:Add(cancelButton)
 
-			saveButton.Text = "Save"
+			Main.BindUIText(saveButton,"Save")
 			saveButton.AnchorPoint = Vector2.new(0,1)
 			saveButton.Position = UDim2.new(0,5,1,-5)
 			saveButton.Size = UDim2.new(0.5,-5,0,20)
@@ -6147,6 +6184,12 @@ return Gesture
 			self.GuiElems.Minimize = guiTopBar.Minimize
 			self.GuiElems.ResizeControls = guiResizeControls
 			self.ContentPane = guiMain.Content
+			if service.UserInputService.TouchEnabled then
+				guiTopBar.BackgroundColor3=Color3.fromRGB(35,44,57)
+				guiMain.Content.BackgroundColor3=Color3.fromRGB(25,31,41)
+				guiTopBar.Title.TextColor3=Color3.fromRGB(231,240,252)
+				guiMain.Content.Line.BackgroundColor3=Color3.fromRGB(62,80,101)
+			end
 			
 			-- dont mind this, im testing what if the frame background is blurry 
 			--blur.new(guiMain.Content, "Rectangle")
@@ -6169,9 +6212,11 @@ return Gesture
 
 
 			guiTopBar.InputBegan:Connect(function(input)
-				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				if input.UserInputState == Enum.UserInputState.Begin and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) and Lib.TouchGesture.inside(guiTopBar,input.Position) and not Lib.TouchGesture.inside(guiTopBar.Close,input.Position) and not Lib.TouchGesture.inside(guiTopBar.Minimize,input.Position) and not guiDragging then
+					local owner=input
+					local isTouch=owner.UserInputType==Enum.UserInputType.Touch
 					if self.Draggable then
-						local releaseEvent, mouseEvent
+						local releaseEvent, mouseEvent, focusEvent
 
 						local maxX = sidesGui.AbsoluteSize.X
 						local initX = guiMain.AbsolutePosition.X
@@ -6184,20 +6229,28 @@ return Gesture
 						guiDragging = true
 
 						releaseEvent = service.UserInputService.InputEnded:Connect(function(input)
-							if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+							if (isTouch and input==owner) or (not isTouch and input.UserInputType==Enum.UserInputType.MouseButton1) then
 								releaseEvent:Disconnect()
+								if focusEvent then focusEvent:Disconnect() end
 								if mouseEvent then mouseEvent:Disconnect() end
 								guiDragging = false
 								alignIndicator.Parent = nil
-								if alignInsertSide then
+								if alignInsertSide and input.UserInputState ~= Enum.UserInputState.Cancel then
 									local targetSide = (alignInsertSide == "left" and leftSide) or (alignInsertSide == "right" and rightSide)
 									self:AlignTo(targetSide, alignInsertPos)
 								end
 							end
 						end)
 
+						focusEvent = service.UserInputService.WindowFocusReleased:Connect(function()
+							if releaseEvent then releaseEvent:Disconnect() end
+							if mouseEvent then mouseEvent:Disconnect() end
+							if focusEvent then focusEvent:Disconnect() end
+							guiDragging=false
+							alignIndicator.Parent=nil
+						end)
 						mouseEvent = service.UserInputService.InputChanged:Connect(function(input)
-							if (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) and self.Draggable and not self.Closed and ButtonDown then
+							if ((isTouch and input==owner) or (not isTouch and input.UserInputType == Enum.UserInputType.MouseMovement)) and self.Draggable and not self.Closed and (isTouch or ButtonDown) then
 								if self.Aligned then
 									if leftSide.Resizing or rightSide.Resizing then return end
 									local posX, posY = input.Position.X - offX, input.Position.Y - offY
@@ -6209,6 +6262,10 @@ return Gesture
 									local inputX, inputY = input.Position.X, input.Position.Y
 									local posX, posY = inputX - offX, inputY - offY
 									if posY < 0 then posY = 0 end
+									if isTouch then
+										posX=math.clamp(posX,0,math.max(0,maxX-guiMain.AbsoluteSize.X))
+										posY=math.clamp(posY,0,math.max(0,sidesGui.AbsoluteSize.Y-20))
+									end
 									guiMain.Position = UDim2.new(0, posX, 0, posY)
 
 									if self.Resizable and self.Alignable then
@@ -6601,6 +6658,14 @@ return Gesture
 		funcs.Resize = function(self,sizeX,sizeY)
 			self.SizeX = sizeX or self.SizeX
 			self.SizeY = sizeY or self.SizeY
+			if service.UserInputService.TouchEnabled and not self.Aligned then
+				local camera=workspace.CurrentCamera
+				if camera then
+					local view=camera.ViewportSize
+					self.SizeX=math.min(self.SizeX,math.max(160,view.X-20))
+					self.SizeY=math.min(self.SizeY,math.max(120,view.Y-48))
+				end
+			end
 			self.GuiElems.Main.Size = UDim2.new(0,self.SizeX,0,self.SizeY)
 		end
 
@@ -6608,6 +6673,7 @@ return Gesture
 
 		funcs.SetTitle = function(self,title)
 			self.GuiElems.Title.Text = title
+			if Main.BindUIText then Main.BindUIText(self.GuiElems.Title,title) end
 		end
 
 		funcs.SetResizable = function(self,val)
@@ -7052,7 +7118,7 @@ return Gesture
 						local item = items[i]
 						local entry = map[item]
 						if entry then
-							if not item.Divider and find(lower(item.Name),searchText,1,true) then
+							if not item.Divider and (find(lower(item.Name),searchText,1,true) or (item.Localize and find(lower(Main.UIText(item.Name)),searchText,1,true))) then
 								results[count] = item
 								count = count + 1
 							else
@@ -7082,6 +7148,7 @@ return Gesture
 
 		funcs.Add = function(self,item)
 			local newItem = {
+				Localize = item.Localize,
 				Name = item.Name or "Item",
 				Icon = item.Icon or "",
 				Shortcut = item.Shortcut or "",
@@ -7117,6 +7184,7 @@ return Gesture
 
 		funcs.Register = function(self,name,item)
 			self.Registered[name] = {
+				Localize = true,
 				Name = item.Name or "Item",
 				Icon = item.Icon or "",
 				Shortcut = item.Shortcut or "",
@@ -7173,7 +7241,7 @@ return Gesture
 						newDivider.Line.Position = UDim2.new(0,item.TextSize,0.5,0)
 						newDivider.Line.Size = UDim2.new(1,-item.TextSize,0,1)
 						newDivider.DividerName.TextColor3 = self.Theme.TextColor
-						newDivider.DividerName.Text = item.Text
+						newDivider.DividerName.Text = Main.UIText(item.Text)
 						newDivider.DividerName.Visible = true
 					end
 					newDivider.Visible = true
@@ -7183,7 +7251,7 @@ return Gesture
 					local newEntry = entryFrame:Clone()
 					newEntry.BackgroundColor3 = self.Theme.HighlightColor
 					newEntry.EntryName.TextColor3 = self.Theme.TextColor
-					newEntry.EntryName.Text = item.Name
+					newEntry.EntryName.Text = item.Localize and Main.UIText(item.Name) or item.Name
 					newEntry.Shortcut.Text = item.Shortcut
 					if item.Disabled then
 						newEntry.EntryName.TextColor3 = Color3.new(150/255,150/255,150/255)
@@ -7262,7 +7330,8 @@ return Gesture
 			if self.SearchEnabled and self.ClearSearchOnShow then elems.SearchBar.Text = "" end
 			self.GuiElems.List.CanvasPosition = Vector2.new(0,0)
 
-			if not self.Updated then
+			if not self.Updated or self.LastUILanguage ~= Main.GetUILanguage() then
+				self.LastUILanguage = Main.GetUILanguage()
 				self:Refresh()
 			end
 
@@ -10818,8 +10887,19 @@ return Gesture
 			cons[2] = Lib.TouchGesture.bind(item,service.UserInputService,{
 				accept=function(pos) return not self.TouchAccept or self.TouchAccept(item,pos) end,
 				begin=function() return {identity=self.TouchIdentity and self.TouchIdentity(item),pan=self.TouchPanStart and self.TouchPanStart()} end,
-				pan=function(dx,dy,ctx) if self.TouchPan then self.TouchPan(dx,dy,ctx.pan) end end,
+				pan=function(dx,dy,ctx,input,elapsed)
+					if not ctx.mode then
+						ctx.mode=Lib.GestureMode.choose(ctx.mode,elapsed,self.TouchDragStart~=nil)
+						if ctx.mode=="drag" then
+							ctx.cancelDrag=self.TouchDragStart(item,input,ctx.identity,dx,dy)
+							if not ctx.cancelDrag then ctx.mode="scroll" end
+						end
+					end
+					if ctx.mode=="scroll" and self.TouchPan then self.TouchPan(dx,dy,ctx.pan) end
+				end,
+				cancel=function(ctx) if ctx and ctx.cancelDrag then ctx.cancelDrag() end end,
 				tap=function(input,ctx,duration)
+					if self.TouchAccept and not self.TouchAccept(item,input.Position) then return end
 					if self.TouchIdentity and self.TouchIdentity(item)~=ctx.identity then return end
 					local button=duration>=0.5 and table.find(self.AllowedButtons,2) and 2 or 1
 					if not table.find(self.AllowedButtons,button) then return end
@@ -11896,7 +11976,7 @@ local function main()
 
 				local visible
 				if searchText and depth == 1 then
-					if find(lower(propName),searchText,1,true) then
+					if find(lower(propName),searchText,1,true) or (not prop.IsAttribute and find(lower(Main.DisplayPropertyName(propName)),searchText,1,true)) then
 						visible = true
 					end
 				else
@@ -11916,6 +11996,7 @@ local function main()
 						local nameArr = subName and stringSplit(subName,".")
 						local displayName = prop.DisplayName or (nameArr and nameArr[#nameArr]) or propName
 
+						if not prop.IsAttribute then displayName = Main.DisplayPropertyName(displayName) end
 						local nameWidth = nameWidthCache[displayName]
 						if not nameWidth then nameWidth = getTextSize(textServ,displayName,14,font,size).X nameWidthCache[displayName] = nameWidth end
 
@@ -12208,10 +12289,10 @@ local function main()
 		end
 		context:Clear()
 
-		context:Add({Name = "Edit", OnClick = function()
+		context:Add({Name = "Edit", Localize = true, OnClick = function()
 			Properties.DisplayAddAttributeWindow(prop)
 		end})
-		context:Add({Name = "Delete", OnClick = function()
+		context:Add({Name = "Delete", Localize = true, OnClick = function()
 			Properties.SetProp(prop,nil,true)
 			Properties.ShowExplorerProps()
 		end})
@@ -12230,7 +12311,7 @@ local function main()
 
 			local saveButton = Lib.Button.new()
 			local nameLabel = Lib.Label.new()
-			nameLabel.Text = "Name"
+			Main.BindUIText(nameLabel,"Name")
 			nameLabel.Position = UDim2.new(0,30,0,10)
 			nameLabel.Size = UDim2.new(0,40,0,20)
 			win:Add(nameLabel)
@@ -12244,7 +12325,7 @@ local function main()
 			end)
 
 			local typeLabel = Lib.Label.new()
-			typeLabel.Text = "Type"
+			Main.BindUIText(typeLabel,"Type")
 			typeLabel.Position = UDim2.new(0,30,0,40)
 			typeLabel.Size = UDim2.new(0,40,0,20)
 			win:Add(typeLabel)
@@ -12265,7 +12346,7 @@ local function main()
 			win:Add(errorLabel,"Error")
 
 			local cancelButton = Lib.Button.new()
-			cancelButton.Text = "Cancel"
+			Main.BindUIText(cancelButton,"Cancel")
 			cancelButton.Position = UDim2.new(1,-97,1,-25)
 			cancelButton.Size = UDim2.new(0,92,0,20)
 			cancelButton.OnClick:Connect(function()
@@ -12273,7 +12354,7 @@ local function main()
 			end)
 			win:Add(cancelButton)
 
-			saveButton.Text = "Save"
+			Main.BindUIText(saveButton,"Save")
 			saveButton.Position = UDim2.new(0,5,1,-25)
 			saveButton.Size = UDim2.new(0,92,0,20)
 			saveButton.OnClick:Connect(function()
@@ -12699,6 +12780,7 @@ local function main()
 						nameFrame.Visible = false
 						valueFrame.Visible = false
 						guiElems.RowButton.Visible = true
+						guiElems.RowButton.Text = Main.UIText("Add Attribute")
 					end
 				else
 					-- Revert special row stuff
@@ -12716,7 +12798,7 @@ local function main()
 						entry.BackgroundColor3 = Settings.Theme.Main1
 						valueFrame.Visible = false
 
-						propNameBox.Text = prop.CategoryName
+						propNameBox.Text = Main.DisplayPropertyName(prop.CategoryName)
 						propNameBox.Font = Enum.Font.SourceSansBold
 						expand.Visible = true
 						propNameBox.TextColor3 = Settings.Theme.Text
@@ -12726,7 +12808,7 @@ local function main()
 
 						local showingAttrs = Settings.Properties.ShowAttributes
 						toggleAttributes.Position = UDim2.new(1,-85-leftOffset,0,0)
-						toggleAttributes.Text = (showingAttrs and "[Setting: ON]" or "[Setting: OFF]")
+						toggleAttributes.Text = Main.UIText(showingAttrs and "[Setting: ON]" or "[Setting: OFF]")
 						toggleAttributes.TextColor3 = Settings.Theme.Text
 						toggleAttributes.Visible = (prop.CategoryName == "Attributes")
 					else
@@ -12752,7 +12834,7 @@ local function main()
 						end
 
 						local nameArr = stringSplit(gName,".")
-						propNameBox.Text = prop.DisplayName or nameArr[#nameArr]
+						propNameBox.Text = prop.IsAttribute and (prop.DisplayName or nameArr[#nameArr]) or Main.DisplayPropertyName(prop.DisplayName or nameArr[#nameArr])
 						propNameBox.Font = Enum.Font.SourceSans
 						entry.BackgroundColor3 = Settings.Theme.Main2
 						valueFrame.Visible = true
@@ -13262,7 +13344,7 @@ local function main()
 		
 		label.Gui.Parent = frame.Gui
 		label.Gui.Size = UDim2.new(1, 0,1, -15)
-		label.Gui.Text = title
+		Main.BindUIText(label.Gui,title)
 		label.TextTruncate = Enum.TextTruncate.AtEnd
 		
 		checkbox:SetState(default)
@@ -13309,7 +13391,7 @@ local function main()
 
 		label.Parent = frame.Gui
 		label.Size = UDim2.new(1, 0,1, -15)
-		label.Text = title
+		Main.BindUIText(label.Gui or label,title)
 		label.TextTruncate = Enum.TextTruncate.AtEnd
 
 		textbox.Text = default
@@ -13450,7 +13532,7 @@ local function main()
 		LabelButton.Gui.Parent = window.GuiElems.Content
 		LabelButton.Size = UDim2.new(1,0, 0,20)
 		LabelButton.Position = UDim2.new(0,0, 1,-20)
-		LabelButton.Gui.Text = "Save"
+		Main.BindUIText(LabelButton.Gui,"Save")
 		LabelButton.Gui.TextXAlignment = Enum.TextXAlignment.Center
 		
 		local Button = Instance.new("TextButton")
@@ -13538,8 +13620,8 @@ local function getPath(obj)
 	end
 end
 
--- SIRE V6 MANUAL WORKSPACE START
-local function createSIREWindow(Lib)
+local cachedAnalyzer
+local function loadSIREAnalyzer()
 local Tokenizer = (function()
 -- Local, conservative identifier suggestions. No execution or networking.
 local A = {}
@@ -13624,7 +13706,7 @@ local function clean(s)
     return s
 end
 local function generic(v)
-    return v:match('^[vualp]%d+$') or v:match('^var_?%d+$') or v:match('^arg_?%d+$') or v:match('^tmp_?%d+$') or v:match('^local_?%d+$')
+    return v:match('^[vualp]%d+$') or v:match('^[vualp]_[ualp]_%d+$') or v:match('^[vualp]_%d+$') or v:match('^var_?%d+$') or v:match('^arg_?%d+$') or v:match('^tmp_?%d+$') or v:match('^local_?%d+$')
 end
 local function literal(t)
     if t and t.kind=='string' then return t.value:match('^["\']([%w_ ]+)["\']$') end
@@ -13827,7 +13909,7 @@ function P.parse(source,tokenLimit,step)
     end
     block=function() pushDepth(); while v()~='<eof>' and not stop[v()] do statement() end; popDepth() end
     block(); if pos<=#t then fail('Unexpected block terminator') end
-    return {tokens=t,bindings=bindings,refs=refs,occupied=occupied,assignments=assignments,calls=calls,members=members,functions=functions,loops=loops,scopes=scopes,returns=returns}
+    return {source=source,tokens=t,bindings=bindings,refs=refs,occupied=occupied,assignments=assignments,calls=calls,members=members,functions=functions,loops=loops,scopes=scopes,returns=returns}
 end
 return P
 
@@ -15699,11 +15781,12 @@ local function guess(e,slot)
         if slot and slot>1 then return nil end
         if e.method then
             if e.method=='GetService' and global(e.base)=='game' then return lit(e.args[1]),98,'service literal' end
-            if e.method=='WaitForChild' or e.method=='FindFirstChild' or e.method=='FindFirstChildOfClass' or e.method=='FindFirstChildWhichIsA' then return lit(e.args[1]),92,'child/class literal' end
+            if e.method=='WaitForChild' or e.method=='FindFirstChild' or e.method=='FindFirstChildOfClass' or e.method=='FindFirstChildWhichIsA' then return lit(e.args[1]),100,'child/class literal' end
             if e.method=='GetAttribute' then return lit(e.args[1]),87,'attribute literal' end
             if Knowledge.methods[e.method] then return Knowledge.methods[e.method],85,'method result '..e.method end
         elseif p=='Instance.new' then return lit(e.args[1]),98,'instance class'
         elseif p=='require' then local a=e.args[1]; if a and a.kind=='member' then return a.name..'Module',88,'module member' end
+        elseif p=='string.split' and e.args[2] and e.args[2].kind=='literal' and (e.args[2].token.value=='"\\n"' or e.args[2].token.value=="'\\n'") then return 'lines',98,'newline split'
         elseif Roles.constructors[p] then return Roles.constructors[p],90,'constructor '..p
         elseif Knowledge.calls[p] then return Knowledge.calls[p],85,'call result '..p
         elseif e.base.kind=='member' then
@@ -15712,10 +15795,11 @@ local function guess(e,slot)
             if lib and Knowledge.libraries[lib] and Knowledge.libraries[lib][m] then return Knowledge.libraries[lib][m],85,'library result '..p end
         end
     elseif e.kind=='member' then
+        if path(e)=='script.Parent' then return 'scriptParent',96,'script parent' end
         if path(e)=='workspace.CurrentCamera' then return 'camera',98,'current camera' end
         if Roles.constructors[path(e)] then return Roles.constructors[path(e)],85,'known member' end
         return Roles.memberValues[e.name] or e.name,82,'member value '..e.name
-    elseif e.kind=='unary' and e.op=='#' then return 'itemCount',65,'length result'
+    elseif e.kind=='unary' and e.op=='#' then return 'itemCount',82,'length result'
     elseif e.kind=='table' then return 'items',30,'table literal'
     elseif e.kind=='literal' then
         if e.token.kind=='number' then return 'numberValue',20,'numeric literal' end
@@ -15732,6 +15816,13 @@ function G.collect(model,step,hints)
     local infer=ApiInference.new(model,step)
     local links,fnBindings={},{}
     for _,b in ipairs(model.bindings) do
+        -- Exact same-line function metadata, never a general comment replacement.
+        if b.role=='function' and Rules.generic(b.name) and model.source then
+            local finish=model.source:find('\n',b.token.last+1,true) or (#model.source+1)
+            local tail=model.source:sub(b.token.last+1,finish-1)
+            local declared=tail:match('^%s*%([^()]*%)%s*%-%-%s*name:%s*([%a_][%w_]*)%s*$')
+            if declared then offer(b,declared,98,'explicit function name metadata') end
+        end
         if b.annotation and ApiCatalog.types[b.annotation] then
             local n=Roles.typeRoles[b.annotation] or b.annotation
             -- A type is useful evidence, not a guarantee of semantic role.
@@ -16099,217 +16190,173 @@ function A.preview(result) return result.output or result.source end
 return A
 
 end)()
-local connectAutoPreview = (function()
--- Process manually entered text after input completes; do not execute or mutate the source.
-local function connectAutoPreview(source, analyze, hasCurrent, isEnabled)
-    return source.FocusLost:Connect(function()
-        if isEnabled() and source.Text~='' and not hasCurrent() then analyze(true) end
-    end)
+
+return Analyzer
 end
-return connectAutoPreview
+local automaticNames = (function()
+-- Pure text post-processing. No script handles, bytecode, execution or network.
+local AutomaticNames = {}
+function AutomaticNames.run(source, analyzer, pause, current)
+    if type(source) ~= 'string' or #source == 0 then return source, 'Empty source', 0 end
+    if #source > 1000000 then return source, 'Source exceeds analysis budget', 0 end
+    local job = analyzer.start(source, nil, {large=true,giant=#source>160000,batchSize=2048})
+    while not job.done do
+        if current and not current() then job:cancel(); return source,'Cancelled',0 end
+        local _, result = job:step()
+        if result then
+            if result.verified and result.canApply and type(result.output)=='string' then
+                return result.output, 'Verified names', result.editCount or 0
+            end
+            return source, result.reason or 'No verified changes', 0
+        end
+        if pause then pause() end
+    end
+    return source, 'No verified changes', 0
+end
+return AutomaticNames
 
 end)()
-
-local mount = (function()
--- Manual source workspace mounted in the original DeX window library.
--- Input is independent of the game tree and Notepad's current script.
-local function mountRenameWindow(Lib, A)
-    local window=Lib.Window.new()
-    window:SetTitle('SIRE V6 | Source Lab')
-    local cam=workspace.CurrentCamera
-    local view=cam and cam.ViewportSize or Vector2.new(700,540)
-    window:Resize(math.max(250,math.min(660,view.X-32)),math.max(230,math.min(540,view.Y-90)))
-    local host=window.GuiElems.Content
-    local bg=Color3.fromRGB(38,38,38)
-    local panel=Color3.fromRGB(49,49,49)
-    local text=Color3.fromRGB(230,230,230)
-    local accent=Color3.fromRGB(65,105,155)
-    local function new(class,parent,props)
-        local obj=Instance.new(class)
-        for k,v in pairs(props) do obj[k]=v end
-        obj.Parent=parent
-        return obj
-    end
-    local function button(parent,name,pos,size,fn)
-        local b=new('TextButton',parent,{Position=pos,Size=size,Text=name,TextColor3=text,TextSize=13,Font=Enum.Font.SourceSans,BackgroundColor3=panel,BorderSizePixel=0,AutoButtonColor=true})
-        b.Activated:Connect(fn)
-        return b
-    end
-    local function label(parent,value,pos,size)
-        return new('TextLabel',parent,{Position=pos,Size=size,Text=value,TextColor3=text,TextSize=13,Font=Enum.Font.SourceSans,TextWrapped=true,TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1})
-    end
-    local function input(parent,hint,pos,size,multi)
-        return new('TextBox',parent,{Position=pos,Size=size,Text='',PlaceholderText=hint,TextColor3=text,TextSize=14,Font=Enum.Font.Code,BackgroundColor3=bg,BorderSizePixel=0,ClearTextOnFocus=false,MultiLine=multi or false,TextWrapped=multi or false,TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=multi and Enum.TextYAlignment.Top or Enum.TextYAlignment.Center})
-    end
-    local function editor(parent,hint,top)
-        local sc=new('ScrollingFrame',parent,{Position=UDim2.fromOffset(0,top),Size=UDim2.new(1,0,1,-top),BackgroundColor3=bg,BorderSizePixel=0,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollBarThickness=5,ScrollingDirection=Enum.ScrollingDirection.Y})
-        local box=input(sc,hint,UDim2.fromOffset(4,3),UDim2.new(1,-13,0,180),true)
-        box.AutomaticSize=Enum.AutomaticSize.Y
-        return box
-    end
-    local tabs=new('ScrollingFrame',host,{Size=UDim2.new(1,0,0,36),CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.X,ScrollingDirection=Enum.ScrollingDirection.X,ScrollBarThickness=3,BackgroundTransparency=1,BorderSizePixel=0})
-    new('UIListLayout',tabs,{FillDirection=Enum.FillDirection.Horizontal,SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,3)})
-    local body=new('Frame',host,{Position=UDim2.fromOffset(0,38),Size=UDim2.new(1,0,1,-70),BackgroundTransparency=1})
-    local status=label(host,'Paste source manually. Nothing is executed.',UDim2.new(0,4,1,-30),UDim2.new(1,-8,0,30))
-    local pages,buttons={},{}
-    local function show(name)
-        for k,p in pairs(pages) do p.Visible=k==name; buttons[k].BackgroundColor3=k==name and accent or panel end
-    end
-    for i,name in ipairs({'Source','Suggestions','Preview','Batches','Learning','Project'}) do
-        pages[name]=new('Frame',body,{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Visible=false})
-        local b=button(tabs,name,UDim2.new(),UDim2.fromOffset(100,32),function() show(name) end)
-        b.LayoutOrder=i; buttons[name]=b
-    end
-    local function say(s) status.Text=tostring(s) end
-    local source=editor(pages.Source,'Paste your own Luau code here',68)
-    local resultBox=editor(pages.Preview,'No verified preview yet',104)
-    resultBox.TextEditable=false
-    local profile=A.newProfile()
-    local report,activeJob,history=nil,nil,{}
-    local activeSource=nil
-    local revision=0
-    local mode=1
-    local modeNames={'Normal','Large','Giant'}
-    local function opts() return {large=mode>=2,giant=mode==3} end
-    local function checkpoint()
-        if #source.Text>1000000 then return end
-        if #history>=4 then table.remove(history,1) end
-        history[#history+1]=source.Text
-    end
-    local function invalidate()
-        if activeJob then activeJob:cancel(); activeJob=nil end
-        activeSource=nil; report=nil; resultBox.Text=''
-    end
-    local function row(parent,y,left,right,fn1,fn2)
-        button(parent,left,UDim2.fromOffset(0,y),UDim2.new(.5,-2,0,32),fn1)
-        return button(parent,right,UDim2.new(.5,2,0,y),UDim2.new(.5,-2,0,32),fn2)
-    end
-    local filter=input(pages.Suggestions,'Filter by name or evidence',UDim2.fromOffset(0,0),UDim2.new(1,0,0,34),false)
-    local suggestions=new('ScrollingFrame',pages.Suggestions,{Position=UDim2.fromOffset(0,36),Size=UDim2.new(1,0,1,-36),CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollBarThickness=5,BackgroundColor3=bg,BorderSizePixel=0})
-    new('UIListLayout',suggestions,{SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,3)})
-    local function render()
-        for _,o in ipairs(suggestions:GetChildren()) do if o:IsA('GuiObject') then o:Destroy() end end
-        if not report then return end
-        local q=filter.Text:lower(); local count=0
-        for _,item in ipairs(report.items) do
-            local line=string.format('#%d | Line %d | %s -> %s\n%d/99 | %s | %s',item.bindingId,item.line,item.old,item.new,item.score,item.safe and 'Preview eligible' or 'Review only',item.reason)
-            if q=='' or line:lower():find(q,1,true) then
-                count+=1; if count>150 then label(suggestions,'More results: refine filter.',UDim2.new(),UDim2.new(1,-8,0,35)); break end
-                local entry=label(suggestions,line,UDim2.new(),UDim2.new(1,-8,0,76)); entry.LayoutOrder=count
-            end
+local function analyzeDisplaySource(source,pause,current)
+ if not cachedAnalyzer then cachedAnalyzer=loadSIREAnalyzer() end
+ return automaticNames.run(source,cachedAnalyzer,pause,current)
+end
+local CopyBatches = (function()
+-- Exact ranges into the existing Notepad text, never a second source buffer.
+local Batches = {}
+Batches.MAX_BYTES = 12000
+Batches.MAX_LINES = 200
+local function continuation(byte)
+    return byte and byte >= 128 and byte < 192
+end
+function Batches.plan(source, byteLimit, lineLimit)
+    assert(type(source) == 'string', 'Expected source text')
+    byteLimit = math.max(4, math.floor(byteLimit or Batches.MAX_BYTES))
+    lineLimit = math.max(1, math.floor(lineLimit or Batches.MAX_LINES))
+    local ranges, start, line = {}, 1, 1
+    while start <= #source do
+        local ceiling = math.min(#source, start + byteLimit - 1)
+        local segment = string.sub(source,start,ceiling)
+        local lastNewline, count, cursor = nil, 0, 1
+        while cursor <= #segment do
+            local n = string.find(segment, '\n', cursor, true)
+            if not n then break end
+            lastNewline, count, cursor = start+n-1, count + 1, n + 1
+            if count >= lineLimit then break end
         end
+        local finish = ceiling
+        if count >= lineLimit or (ceiling < #source and lastNewline) then
+            finish = lastNewline
+        elseif ceiling < #source then
+            while finish >= start and continuation(string.byte(source, finish + 1)) do finish -= 1 end
+            if finish>start and string.byte(source,finish)==13 and string.byte(source,finish+1)==10 then finish-=1 end
+            if finish < start then finish = ceiling end -- malformed input fallback
+        end
+        local endsWithNewline = string.byte(source, finish) == 10
+        local endLine = line + count - (endsWithNewline and 1 or 0)
+        ranges[#ranges+1] = {first=start, last=finish, firstLine=line, lastLine=endLine,
+            continued=start > 1 and string.byte(source,start-1) ~= 10,
+            splitLine=finish < #source and not endsWithNewline}
+        start, line = finish + 1, line + count
     end
-    filter.FocusLost:Connect(render)
-    source:GetPropertyChangedSignal('Text'):Connect(function()
-        if (report and report.source==source.Text) or (activeJob and activeSource==source.Text) then return end
-        revision+=1; invalidate()
-    end)
-    local function analyze(automatic)
-        invalidate()
-        if source.Text=='' then say('Paste source first.'); return end
-        local original=source.Text
-        local job=A.start(original,profile,opts()); activeJob=job; activeSource=original
-        task.spawn(function()
-            while activeJob==job and not job.done do
-                local phase,r=job:step()
-                if phase then say(phase.phase..' '..tostring(phase.processed)..' / '..tostring(phase.total)) end
-                if r and activeJob==job then
-                    activeJob=nil; activeSource=nil
-                    if source.Text~=original then return end
-                    report=r; resultBox.Text=A.preview(r); render(); say(r.reason); show(automatic == true and 'Preview' or 'Suggestions'); return
+    return ranges
+end
+function Batches.part(source, range)
+    return string.sub(source, range.first, range.last)
+end
+return Batches
+
+end)()
+local CopyTabs = (function()
+-- Inline pagination for the existing Copy action. No new source access.
+local CopyTabs = {}
+function CopyTabs.attach(parent, copyButton, codeFrame, copyText, Main)
+    local row = Instance.new('ScrollingFrame', parent)
+    row.Name = 'CopyParts'; row.Position = UDim2.new(0,0,1,-88); row.Size = UDim2.new(1,0,0,36)
+    row.BackgroundColor3 = Color3.fromRGB(32,40,52); row.BorderSizePixel = 0
+    row.ScrollBarThickness = 5; row.ScrollingDirection = Enum.ScrollingDirection.X
+    row.CanvasSize = UDim2.new(); row.AutomaticCanvasSize = Enum.AutomaticSize.X; row.Visible = false
+    local layout = Instance.new('UIListLayout',row); layout.FillDirection = Enum.FillDirection.Horizontal
+    layout.Padding = UDim.new(0,4); layout.SortOrder = Enum.SortOrder.LayoutOrder
+    local snapshot, ranges, selected = nil, {}, 0
+    local function tr(key) return Main.UIText and Main.UIText(key) or key end
+    local function setVisible(show)
+        row.Visible = show
+        codeFrame.Frame.Size = UDim2.new(1,0,1,show and -120 or -84)
+    end
+    local function clear()
+        for _,obj in ipairs(row:GetChildren()) do if obj:IsA('TextButton') then obj:Destroy() end end
+        snapshot, ranges, selected = nil, {}, 0
+        copyButton.Text=tr('Copy to Clipboard')
+        setVisible(false)
+    end
+    local function write(text)
+        local ok, err = pcall(copyText,text)
+        if not ok then warn('[DeX] Copy failed: '..tostring(err)) end
+        return ok
+    end
+    local show
+    show = function(source, copySmall)
+        clear()
+        snapshot, ranges = source, CopyBatches.plan(source)
+        if #ranges <= 1 then
+            if copySmall then
+                if write(source) then copyButton.Text=tr('Copied') else copyButton.Text=tr('Copy failed') end
+            end
+            return
+        end
+        setVisible(true)
+        copyButton.Text=tr('Copy parts')..' ('..#ranges..')'
+        row.CanvasPosition = Vector2.new(0,0)
+        for i,range in ipairs(ranges) do
+            local button=Instance.new('TextButton',row)
+            button.Name='CopyPart'..i; button.LayoutOrder=i; button.Size=UDim2.new(0,145,1,-6)
+            button.BackgroundColor3=Color3.fromRGB(45,58,76); button.BorderSizePixel=0
+            button.TextColor3=Color3.fromRGB(231,240,252); button.Font=Enum.Font.SourceSans
+            button.TextSize=14; button.TextWrapped=true
+            local function label()
+                return tr('Part')..' '..i..'/'..#ranges..' • '..tr('Lines')..' '..range.firstLine..'–'..range.lastLine..((range.continued or range.splitLine) and ' *' or '')
+            end
+            button.Text=label()
+            button.Activated:Connect(function()
+                local current=codeFrame:GetText()
+                if current~=snapshot then
+                    show(current,false)
+                    return
                 end
-                task.wait()
-            end
-        end)
-    end
-    row(pages.Source,0,'Analyze','Cancel',function() analyze(false) end,function() invalidate(); say('Cancelled') end)
-    local autoEnabled=true
-    connectAutoPreview(source,analyze,function() return (report and report.source==source.Text) or activeJob~=nil end,function() return autoEnabled end)
-    local autoButton
-    autoButton=button(pages.Preview,'Auto preview: ON',UDim2.fromOffset(0,68),UDim2.new(1,0,0,32),function()
-        autoEnabled=not autoEnabled; autoButton.Text=autoEnabled and 'Auto preview: ON' or 'Auto preview: OFF'
-    end)
-    local modeButton
-    modeButton=row(pages.Source,34,'Undo','Mode: Normal',function() if #history>0 then source.Text=table.remove(history); say('Previous source restored') else say('No undo history') end end,function() mode=mode%3+1; modeButton.Text='Mode: '..modeNames[mode]; invalidate(); say('Mode changed') end)
-    local highlightWindow,highlightEditor
-    row(pages.Preview,0,'Use in Source','Select result',function()
-        if not report or not report.verified or not report.canApply or report.source~=source.Text then say('No verified current preview'); return end
-        local output=report.output; checkpoint(); source.Text=output; show('Source'); say('Preview copied to workspace only')
-    end,function()
-        if resultBox.Text~='' then resultBox.TextEditable=true; resultBox:CaptureFocus(); resultBox.SelectionStart=1; resultBox.CursorPosition=#resultBox.Text+1 end
-    end)
-    resultBox.FocusLost:Connect(function() resultBox.TextEditable=false; if report then resultBox.Text=report.output end end)
-    row(pages.Preview,34,'Highlight','Original',function()
-        if not report then say('Analyze first'); return end
-        if #report.output>40000 then say('Highlighted viewer limited to 40 KB; exact preview is still available.'); return end
-        if not highlightWindow then
-            highlightWindow=Lib.Window.new(); highlightWindow:SetTitle('SIRE | Highlighted Preview')
-            highlightWindow:Resize(math.max(250,math.min(600,view.X-32)),math.max(230,math.min(460,view.Y-90)))
-            highlightEditor=Lib.CodeFrame.new(); highlightEditor.Frame.Size=UDim2.fromScale(1,1); highlightEditor.Frame.Parent=highlightWindow.GuiElems.Content
+                if write(CopyBatches.part(snapshot,range)) then
+                    selected=i
+                    for _,b in ipairs(row:GetChildren()) do
+                        if b:IsA('TextButton') then b.BackgroundColor3=Color3.fromRGB(45,58,76) end
+                    end
+                    button.BackgroundColor3=Color3.fromRGB(37,110,88)
+                    copyButton.Text=tr('Copied part')..' '..selected..'/'..#ranges
+                else copyButton.Text=tr('Copy failed') end
+            end)
         end
-        highlightEditor:SetText(report.output); highlightWindow:Show(); say('Highlighted display only; exact text remains in Preview')
-    end,function() if report then resultBox.Text=report.source; say('Showing original; use Highlight for renamed output') end end)
-    local chunks,bytes={},0
-    local chunk=editor(pages.Batches,'Paste exact consecutive chunks',104)
-    local chunkStatus=label(pages.Batches,'0 chunks / 0 bytes',UDim2.fromOffset(0,0),UDim2.new(1,0,0,34))
-    local function updateChunks() chunkStatus.Text=string.format('%d chunks / %d bytes',#chunks,bytes) end
-    row(pages.Batches,35,'Append','Remove last',function()
-        local t=chunk.Text; if #t==0 or #chunks>=4096 or bytes+#t>1000000 then say('Empty chunk or budget exceeded'); return end
-        chunks[#chunks+1]=t; bytes+=#t; chunk.Text=''; updateChunks()
-    end,function() local t=table.remove(chunks); if t then bytes-=#t end; updateChunks() end)
-    row(pages.Batches,69,'Join into Source','Clear queue',function()
-        if #chunks==0 then say('No chunks'); return end
-        checkpoint(); mode=3; modeButton.Text='Mode: Giant'; source.Text=table.concat(chunks); show('Source'); say('Joined; analyze to resolve shared references')
-    end,function() table.clear(chunks); bytes=0; updateChunks() end)
-    local learn=pages.Learning
-    local id=input(learn,'Binding ID',UDim2.fromOffset(0,0),UDim2.new(1,0,0,34),false)
-    local name=input(learn,'Preferred identifier',UDim2.fromOffset(0,36),UDim2.new(1,0,0,34),false)
-    label(learn,'Enter the binding ID from Suggestions. Learning is local to this session and requires review.',UDim2.fromOffset(0,106),UDim2.new(1,0,0,75))
-    row(learn,72,'Teach name','Review rename',function()
-        if not report or not report.verified or report.source~=source.Text then say('Analyze current source first'); return end
-        for _,item in ipairs(report.items) do if item.bindingId==tonumber(id.Text) then local _,msg=A.teach(profile,item,name.Text); say(msg); return end end
-        say('Unknown binding ID')
-    end,function()
-        if source.Text=='' then return end
-        local r=A.review(source.Text,tonumber(id.Text),name.Text,opts()); say(r.reason)
-        if r.verified and r.canApply then invalidate(); report=r; resultBox.Text=r.output; show('Preview') end
-    end)
-    button(learn,'Reset learned preferences',UDim2.fromOffset(0,184),UDim2.new(1,0,0,32),function() profile=A.newProfile(); invalidate(); say('Learning reset') end)
-    local project=editor(pages.Project,'JSON array of {id, source, imports} (manual source only)',36)
-    local projectResults,projectIndex=nil,0
-    local function showProjectFile(index)
-        local file=projectResults and projectResults[index]; if not file then return end
-        projectIndex=index; checkpoint(); source.Text=file.analysis.source; report=file.analysis; resultBox.Text=A.preview(report); render(); show('Suggestions'); say(file.id..' | '..report.reason)
     end
-    row(pages.Project,0,'Analyze JSON','Next file',function()
-        if #project.Text>4000000 then say('Project budget exceeded'); return end
-        local success,data=pcall(function() return game:GetService('HttpService'):JSONDecode(project.Text) end)
-        if not success or type(data)~='table' then say('Invalid JSON array'); return end
-        say('Analyzing project; this may take time')
-        local snapshot=project.Text
-        local sourceSnapshot=source.Text
-        local startRevision=revision
-        task.defer(function()
-            local ok,res=pcall(A.analyzeProject,data,profile)
-            if project.Text~=snapshot or source.Text~=sourceSnapshot or revision~=startRevision then return end
-            if ok and #res>0 then projectResults=res; showProjectFile(1) else say(ok and 'Empty project' or tostring(res)) end
-        end)
-    end,function() if projectResults and #projectResults>0 then showProjectFile(projectIndex%#projectResults+1) else say('Analyze a project first') end end)
-    show('Source')
-    return window
+    copyButton.Activated:Connect(function() show(codeFrame:GetText(),true) end)
+    return {prepare=function() show(codeFrame:GetText(),false) end, reset=function() clear(); if Main.BindUIText then Main.BindUIText(copyButton,'Copy to Clipboard') else copyButton.Text='Copy to Clipboard' end end,
+        refreshLanguage=function()
+            if row.Visible then
+                for i,r in ipairs(ranges) do
+                    local b=row:FindFirstChild('CopyPart'..i)
+                    if b then b.Text=tr('Part')..' '..i..'/'..#ranges..' • '..tr('Lines')..' '..r.firstLine..'–'..r.lastLine..((r.continued or r.splitLine) and ' *' or '') end
+                end
+                copyButton.Text=selected>0 and (tr('Copied part')..' '..selected..'/'..#ranges) or (tr('Copy parts')..' ('..#ranges..')')
+            end
+        end}
 end
-return mountRenameWindow
+return CopyTabs
 
 end)()
-return mount(Lib, Analyzer)
-end
 
--- SIRE V6 MANUAL WORKSPACE END
 
 local function main()
 	local ScriptViewer = {}
 	local window, codeFrame
-	local sireWindow
+	local sourceGeneration = 0
+	local statusLabel
+	local copyTabs
 	
 	local execute, clear, dumpbtn
 	
@@ -16405,19 +16452,24 @@ local function main()
 	ScriptViewer.Init = function()
 		window = Lib.Window.new()
 		window:SetTitle("Notepad")
-		window:Resize(500,400)
+		local view = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(800,600)
+		local mobile = service.UserInputService.TouchEnabled
+		window:Resize(mobile and math.min(650, math.floor(view.X * .86)) or 600, mobile and math.min(440, math.floor(view.Y * .72)) or 440)
 		ScriptViewer.Window = window
 
 		codeFrame = Lib.CodeFrame.new()
-		codeFrame.Frame.Position = UDim2.new(0,0,0,20)
-		codeFrame.Frame.Size = UDim2.new(1,0,1,-52)
+		codeFrame.Frame.Position = UDim2.new(0,0,0,32)
+		codeFrame.Frame.Size = UDim2.new(1,0,1,-84)
 		codeFrame.Frame.Parent = window.GuiElems.Content
 		
 		local copy = Instance.new("TextButton",window.GuiElems.Content)
 		copy.BackgroundTransparency = 1
-		copy.Size = UDim2.new(0.33,0,0,20)
+		copy.TextScaled = true
+		local copyLimit = Instance.new("UITextSizeConstraint", copy)
+		copyLimit.MaxTextSize = 15
+		copy.Size = UDim2.new(0.33,0,0,32)
 		copy.Position = UDim2.new(0,0,0,0)
-		copy.Text = "Copy to Clipboard"
+		Main.BindUIText(copy,"Copy to Clipboard")
 		
 		if env.setclipboard then
 			copy.TextColor3 = Color3.new(1,1,1)
@@ -16427,16 +16479,19 @@ local function main()
 			copy.Interactable = false
 		end
 
-		copy.MouseButton1Click:Connect(function()
-			local source = codeFrame:GetText()
-			env.setclipboard(source)
-		end)
+		if env.setclipboard then
+			copyTabs = CopyTabs.attach(window.GuiElems.Content,copy,codeFrame,env.setclipboard,Main)
+		end
+		ScriptViewer.RefreshLanguage = function() if copyTabs then copyTabs.refreshLanguage() end end
 
 		local save = Instance.new("TextButton",window.GuiElems.Content)
 		save.BackgroundTransparency = 1
-		save.Size = UDim2.new(0.33,0,0,20)
+		save.TextScaled = true
+		local saveLimit = Instance.new("UITextSizeConstraint", save)
+		saveLimit.MaxTextSize = 15
+		save.Size = UDim2.new(0.33,0,0,32)
 		save.Position = UDim2.new(0.33,0,0,0)
-		save.Text = "Save to File"
+		Main.BindUIText(save,"Save to File")
 		save.TextColor3 = Color3.new(1,1,1)
 		
 		if env.writefile then
@@ -16457,9 +16512,12 @@ local function main()
 		
 		dumpbtn = Instance.new("TextButton",window.GuiElems.Content)
 		dumpbtn.BackgroundTransparency = 1
+		dumpbtn.TextScaled = true
+		local dumpbtnLimit = Instance.new("UITextSizeConstraint", dumpbtn)
+		dumpbtnLimit.MaxTextSize = 15
 		dumpbtn.Position = UDim2.new(0.7,0,0,0)
-		dumpbtn.Size = UDim2.new(0.3,0,0,20)
-		dumpbtn.Text = "Dump Functions"
+		dumpbtn.Size = UDim2.new(0.3,0,0,32)
+		Main.BindUIText(dumpbtn,"Dump Functions")
 		dumpbtn.TextColor3 = Color3.new(0.5,0.5,0.5)
 		
 		if env.getgc then
@@ -16481,9 +16539,9 @@ local function main()
 		
 		execute = Instance.new("TextButton",window.GuiElems.Content)
 		execute.BackgroundTransparency = 1
-		execute.Size = UDim2.new(1/3,0,0,32)
-		execute.Position = UDim2.new(0,0,1,-32)
-		execute.Text = "Execute"
+		execute.Size = UDim2.new(0.5,0,0,30)
+		execute.Position = UDim2.new(0,0,1,-52)
+		Main.BindUIText(execute,"Execute")
 		execute.TextColor3 = Color3.new(1,1,1)
 		
 		if env.loadstring then
@@ -16501,38 +16559,47 @@ local function main()
 
 		clear = Instance.new("TextButton",window.GuiElems.Content)
 		clear.BackgroundTransparency = 1
-		clear.Size = UDim2.new(1/3,0,0,32)
-		clear.Position = UDim2.new(1/3,0,1,-32)
-		clear.Text = "Clear"
+		clear.Size = UDim2.new(0.5,0,0,30)
+		clear.Position = UDim2.new(0.5,0,1,-52)
+		Main.BindUIText(clear,"Clear")
 		clear.TextColor3 = Color3.new(1,1,1)
 
-		clear.MouseButton1Click:Connect(function()
+		statusLabel = Instance.new("TextLabel", window.GuiElems.Content)
+		statusLabel.Name = "SourceStatus"
+		statusLabel.Size = UDim2.new(1, -12, 0, 22)
+		statusLabel.Position = UDim2.new(0, 6, 1, -22)
+		statusLabel.BackgroundTransparency = 1
+		statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+		statusLabel.TextTruncate = Enum.TextTruncate.AtEnd
+		statusLabel.TextSize = 12
+		statusLabel.TextColor3 = Color3.fromRGB(153, 184, 213)
+		statusLabel.Text = Main.UIText("SIRE ready")
+		clear.Activated:Connect(function()
+			sourceGeneration += 1
+			if copyTabs then copyTabs.reset() end
 			codeFrame:SetText("")
+			statusLabel.Text = Main.UIText("SIRE ready")
 		end)
-
-		-- Independent manually supplied text. Do not pass the current game script.
-		local renameButton = Instance.new("TextButton", window.GuiElems.Content)
-		renameButton.Name = "SIRESourceLab"
-		renameButton.BackgroundTransparency = 1
-		renameButton.Position = UDim2.new(2/3,0,1,-32)
-		renameButton.Size = UDim2.new(1/3,0,0,32)
-		renameButton.Text = "Source Lab"
-		renameButton.TextColor3 = Color3.fromRGB(135,190,255)
-		renameButton.Activated:Connect(function()
-			local ok, message = pcall(function()
-				if not sireWindow then sireWindow = createSIREWindow(Lib) end
-				sireWindow:Show()
-			end)
-			if not ok then warn("SIRE workspace: " .. tostring(message)) end
-		end)
-
+		window.OnDeactivate:Connect(function() sourceGeneration += 1 end)
+		if Main.BindUIText then
+			Main.BindUIText(copy,"Copy to Clipboard")
+			Main.BindUIText(save,"Save to File")
+			Main.BindUIText(dumpbtn,"Dump Functions")
+			Main.BindUIText(execute,"Execute")
+			Main.BindUIText(clear,"Clear")
+		end
 	end
 	
 	ScriptViewer.ViewScript = function(scr)
+		sourceGeneration += 1
+		if copyTabs then copyTabs.reset() end
+		local generation = sourceGeneration
 		local oldtick = tick()
 		local s,source = pcall(env.decompile or function() end,scr)
 
-		if not s or not source then
+		if generation ~= sourceGeneration then return end
+		if not s or type(source) ~= "string" then
+			statusLabel.Text = Main.UIText("Source unavailable")
 			PreviousScr = nil
 			dumpbtn.TextColor3 = Color3.new(0.5,0.5,0.5)
 			source = "-- Unable to view source.\n"
@@ -16550,9 +16617,23 @@ local function main()
 			dumpbtn.TextColor3 = Color3.new(1,1,1)
 
 			local decompiled = source
+			statusLabel.Text = Main.UIText("SIRE: analyzing source...")
+			codeFrame:SetText("-- Analyzing source...")
+			window:Show()
+			local elapsed = tick() - oldtick
+			local ok, renamed, reason, count = pcall(function()
+				return analyzeDisplaySource(decompiled, function() task.wait() end, function() return generation == sourceGeneration end)
+			end)
+			if generation ~= sourceGeneration then return end
+			if ok and type(renamed) == "string" then
+				decompiled = renamed
+				statusLabel.Text = (count or 0) > 0 and ("SIRE: " .. count .. " " .. Main.UIText("verified token edits")) or Main.UIText("SIRE: original preserved")
+			else
+				statusLabel.Text = Main.UIText("SIRE: original preserved")
+			end
 
 			source = "-- Script Path: "..getPath(scr).."\n"
-			source = source .. "-- Took "..tostring(math.floor( (tick() - oldtick) * 100) / 100).."s to decompile.\n"
+			source = source .. "-- Took "..tostring(math.floor( elapsed * 100) / 100).."s to decompile.\n"
 			source = source .. "-- Executor: "..executorName.." ("..executorVersion..")\n\n"
 
 			source = source .. decompiled
@@ -16562,6 +16643,7 @@ local function main()
 		end
 
 		codeFrame:SetText(source)
+		if copyTabs then copyTabs.prepare() end
 		window:Show()
 	end
 
@@ -16576,6 +16658,355 @@ else
 end
 end,
 }
+local MobileStartupCard = (function()
+-- Responsive startup presentation. Existing GUI mount function is supplied by caller.
+local Startup={}
+local changes={"[UI] Original windows retained", "[Input] Owned touch; hold + drag", "[SIRE] Verified inline name recovery", "[Copy] Ordered clipboard batches", "[UI] Expanded EN / PT / ES localization"}
+function Startup.create(mount, initial)
+    local gui=Instance.new('ScreenGui'); gui.Name='DeXStartup'; gui.IgnoreGuiInset=true; gui.ResetOnSpawn=false
+    local card=Instance.new('Frame',gui); card.AnchorPoint=Vector2.new(.5,.5); card.Position=UDim2.fromScale(.5,.5); card.Size=UDim2.new(.9,0,0,218); card.BackgroundColor3=Color3.fromRGB(21,27,36); card.BorderSizePixel=0
+    local limit=Instance.new('UISizeConstraint',card); limit.MaxSize=Vector2.new(430,218)
+    local corner=Instance.new('UICorner',card); corner.CornerRadius=UDim.new(0,12)
+    local stroke=Instance.new('UIStroke',card); stroke.Color=Color3.fromRGB(62,88,115)
+    local function label(y,h,text,size,color)
+        local l=Instance.new('TextLabel',card); l.BackgroundTransparency=1; l.Position=UDim2.new(0,16,0,y); l.Size=UDim2.new(1,-32,0,h); l.Text=text; l.TextSize=size; l.TextColor3=color; l.Font=Enum.Font.Gotham; l.TextXAlignment=Enum.TextXAlignment.Left; l.TextTruncate=Enum.TextTruncate.AtEnd; return l
+    end
+    local light=Color3.fromRGB(233,240,250); local muted=Color3.fromRGB(154,173,196)
+    label(12,27,'DeX Explorer  |  SIRE',21,light)
+    local status=label(43,21,initial,13,light)
+    local track=Instance.new('Frame',card); track.Position=UDim2.new(0,16,0,72); track.Size=UDim2.new(1,-32,0,5); track.BackgroundColor3=Color3.fromRGB(52,66,84); track.BorderSizePixel=0
+    local fill=Instance.new('Frame',track); fill.Size=UDim2.fromScale(0,1); fill.BackgroundColor3=Color3.fromRGB(95,166,255); fill.BorderSizePixel=0
+    local log=label(86,100,table.concat(changes,'\n'),12,muted); log.TextYAlignment=Enum.TextYAlignment.Top; log.TextWrapped=true
+    label(190,20,'Original Dex contributors credited • Mobile update',11,muted)
+    mount(gui)
+    print('[DeX] '..initial); for _,line in ipairs(changes) do print('[DeX] '..line) end
+    local closed=false
+    return {Object=gui,SetProgress=function(text,n) if closed then return end; status.Text=text; fill.Size=UDim2.fromScale(math.clamp(n,0,1),1); print('[DeX] '..text) end,Close=function() if not closed then closed=true; gui:Destroy() end end}
+end
+return Startup
+
+end)()
+local LanguageCatalog = (function()
+return {
+    ["Explorer"] = {PT="Explorador", ES="Explorador"},
+    ["Properties"] = {PT="Propriedades", ES="Propiedades"},
+    ["Notepad"] = {PT="Editor", ES="Editor"},
+    ["Console"] = {PT="Console", ES="Consola"},
+    ["Save Instance"] = {PT="Salvar instância", ES="Guardar instancia"},
+    ["3D Viewer"] = {PT="Visualizador 3D", ES="Visor 3D"},
+    ["3D Preview"] = {PT="Prévia 3D", ES="Vista 3D"},
+    ["Click part to select"] = {PT="Selecionar peça", ES="Seleccionar pieza"},
+    ["Close"] = {PT="Fechar", ES="Cerrar"},
+    ["Copy to Clipboard"] = {PT="Copiar", ES="Copiar"},
+    ["Save to File"] = {PT="Salvar arquivo", ES="Guardar archivo"},
+    ["Dump Functions"] = {PT="Funções", ES="Funciones"},
+    ["Execute"] = {PT="Executar", ES="Ejecutar"},
+    ["Clear"] = {PT="Limpar", ES="Limpiar"},
+    ["Copy parts"] = {PT="Copiar partes", ES="Copiar partes"},
+    ["Copied"] = {PT="Copiado", ES="Copiado"},
+    ["Copy failed"] = {PT="Falha ao copiar", ES="Error al copiar"},
+    ["Copied part"] = {PT="Parte copiada", ES="Parte copiada"},
+    ["Part"] = {PT="Parte", ES="Parte"},
+    ["Lines"] = {PT="Linhas", ES="Líneas"},
+    ["Search"] = {PT="Pesquisar", ES="Buscar"},
+    ["Search workspace"] = {PT="Pesquisar objetos", ES="Buscar objetos"},
+    ["Search properties"] = {PT="Pesquisar propriedades", ES="Buscar propiedades"},
+    ["Cut"] = {PT="Recortar", ES="Cortar"},
+    ["Copy"] = {PT="Copiar", ES="Copiar"},
+    ["Paste Into"] = {PT="Colar dentro", ES="Pegar dentro"},
+    ["Duplicate"] = {PT="Duplicar", ES="Duplicar"},
+    ["Delete"] = {PT="Excluir", ES="Eliminar"},
+    ["Delete Children"] = {PT="Excluir filhos", ES="Eliminar hijos"},
+    ["Rename"] = {PT="Renomear", ES="Renombrar"},
+    ["Group"] = {PT="Agrupar", ES="Agrupar"},
+    ["Ungroup"] = {PT="Desagrupar", ES="Desagrupar"},
+    ["Select Children"] = {PT="Selecionar filhos", ES="Seleccionar hijos"},
+    ["Jump to Parent"] = {PT="Ir ao objeto pai", ES="Ir al objeto padre"},
+    ["Teleport To"] = {PT="Teleportar até", ES="Teletransportar a"},
+    ["Play Tween"] = {PT="Reproduzir interpolação", ES="Reproducir interpolación"},
+    ["Load Animation"] = {PT="Carregar animação", ES="Cargar animación"},
+    ["Stop Animation"] = {PT="Parar animação", ES="Detener animación"},
+    ["Expand All"] = {PT="Expandir tudo", ES="Expandir todo"},
+    ["Collapse All"] = {PT="Recolher tudo", ES="Contraer todo"},
+    ["Clear Search and Jump to"] = {PT="Limpar busca e ir até", ES="Limpiar búsqueda e ir a"},
+    ["Copy Path"] = {PT="Copiar caminho", ES="Copiar ruta"},
+    ["Insert Object"] = {PT="Inserir objeto", ES="Insertar objeto"},
+    ["Call Function"] = {PT="Chamar função", ES="Llamar función"},
+    ["Get Lua References"] = {PT="Referências Lua", ES="Referencias Lua"},
+    ["View Connections"] = {PT="Ver conexões", ES="Ver conexiones"},
+    ["Block From Firing"] = {PT="Bloquear disparo", ES="Bloquear activación"},
+    ["Unblock"] = {PT="Desbloquear", ES="Desbloquear"},
+    ["Copy Roblox API Page URL"] = {PT="Copiar URL da API Roblox", ES="Copiar URL de API Roblox"},
+    ["3D Preview Object"] = {PT="Prévia 3D do objeto", ES="Vista 3D del objeto"},
+    ["View Object (Right click to reset)"] = {PT="Ver objeto (clique direito para redefinir)", ES="Ver objeto (clic derecho para restablecer)"},
+    ["View Script"] = {PT="Ver script", ES="Ver script"},
+    ["Fire TouchTransmitter"] = {PT="Ativar TouchTransmitter", ES="Activar TouchTransmitter"},
+    ["Fire ClickDetector"] = {PT="Ativar ClickDetector", ES="Activar ClickDetector"},
+    ["Fire ProximityPrompt"] = {PT="Ativar ProximityPrompt", ES="Activar ProximityPrompt"},
+    ["Save Script"] = {PT="Salvar script", ES="Guardar script"},
+    ["Save Script Bytecode"] = {PT="Salvar bytecode", ES="Guardar bytecode"},
+    ["Select Character"] = {PT="Selecionar personagem", ES="Seleccionar personaje"},
+    ["View Player"] = {PT="Ver jogador", ES="Ver jugador"},
+    ["Select Local Player"] = {PT="Selecionar jogador local", ES="Seleccionar jugador local"},
+    ["Select All Characters"] = {PT="Selecionar todos os personagens", ES="Seleccionar todos los personajes"},
+    ["Refresh Nil Instances"] = {PT="Atualizar instâncias sem pai", ES="Actualizar instancias sin padre"},
+    ["Hide Nil Instances"] = {PT="Ocultar instâncias sem pai", ES="Ocultar instancias sin padre"},
+    ["Edit"] = {PT="Editar", ES="Editar"},
+    ["Add Attribute"] = {PT="Adicionar atributo", ES="Añadir atributo"},
+    ["Name"] = {PT="Nome", ES="Nombre"},
+    ["Type"] = {PT="Tipo", ES="Tipo"},
+    ["Cancel"] = {PT="Cancelar", ES="Cancelar"},
+    ["Save"] = {PT="Salvar", ES="Guardar"},
+    ["Save As"] = {PT="Salvar como", ES="Guardar como"},
+    ["Color Picker"] = {PT="Seletor de cores", ES="Selector de colores"},
+    ["ColorSequence Editor"] = {PT="Editor de sequência de cores", ES="Editor de secuencia de colores"},
+    ["ColorSequence Color Picker"] = {PT="Seletor de sequência de cores", ES="Selector de secuencia de colores"},
+    ["NumberSequence Editor"] = {PT="Editor de sequência numérica", ES="Editor de secuencia numérica"},
+    ["- Select -"] = {PT="- Selecionar -", ES="- Seleccionar -"},
+    ["Basic Colors"] = {PT="Cores básicas", ES="Colores básicos"},
+    ["Custom Colors (RC = Set)"] = {PT="Cores personalizadas", ES="Colores personalizados"},
+    ["More Colors"] = {PT="Mais cores", ES="Más colores"},
+    ["Red:"] = {PT="Vermelho:", ES="Rojo:"},
+    ["Green:"] = {PT="Verde:", ES="Verde:"},
+    ["Blue:"] = {PT="Azul:", ES="Azul:"},
+    ["Hue:"] = {PT="Matiz:", ES="Tono:"},
+    ["Sat:"] = {PT="Saturação:", ES="Saturación:"},
+    ["Val:"] = {PT="Valor:", ES="Valor:"},
+    ["Color"] = {PT="Cor", ES="Color"},
+    ["Envelope"] = {PT="Envelope", ES="Envolvente"},
+    ["Time"] = {PT="Tempo", ES="Tiempo"},
+    ["Value"] = {PT="Valor", ES="Valor"},
+    ["Reset"] = {PT="Redefinir", ES="Restablecer"},
+    ["Objects"] = {PT="Objetos", ES="Objetos"},
+    ["Window"] = {PT="Janela", ES="Ventana"},
+    ["OK"] = {PT="OK", ES="OK"},
+    ["Stop Viewing"] = {PT="Parar visualização", ES="Detener vista"},
+    ["Exit"] = {PT="Sair", ES="Salir"},
+    ["Refresh"] = {PT="Atualizar", ES="Actualizar"},
+    ["Enable Auto Refresh"] = {PT="Ativar atualização automática", ES="Activar actualización automática"},
+    ["Disable Auto Refresh"] = {PT="Desativar atualização automática", ES="Desactivar actualización automática"},
+    ["Enable Auto Rotate"] = {PT="Ativar rotação automática", ES="Activar rotación automática"},
+    ["Disable Auto Rotate"] = {PT="Desativar rotação automática", ES="Desactivar rotación automática"},
+    ["Lock Camera"] = {PT="Bloquear câmera", ES="Bloquear cámara"},
+    ["Unlock Camera"] = {PT="Desbloquear câmera", ES="Desbloquear cámara"},
+    ["Zoom In"] = {PT="Aproximar", ES="Acercar"},
+    ["Zoom Out"] = {PT="Afastar", ES="Alejar"},
+    ["Failed to view model: No PrimaryPart is found."] = {PT="Falha ao visualizar: PrimaryPart ausente.", ES="No se pudo visualizar: falta PrimaryPart."},
+    ["Save Instance - Error"] = {PT="Salvar instância - erro", ES="Guardar instancia - error"},
+    ["Save Instance - Saving"] = {PT="Salvando instância", ES="Guardando instancia"},
+    ["Save Instance - Saved"] = {PT="Instância salva", ES="Instancia guardada"},
+    ["Decompile Scripts (LocalScript and ModuleScript)"] = {PT="Descompilar scripts (LocalScript e ModuleScript)", ES="Descompilar scripts (LocalScript y ModuleScript)"},
+    ["Decompile Timeout (s)"] = {PT="Tempo limite da descompilação (s)", ES="Tiempo límite de descompilación (s)"},
+    ["Decompiler Max Threads"] = {PT="Máximo de tarefas do descompilador", ES="Máximo de tareas del descompilador"},
+    ["Decompile Ignore"] = {PT="Ignorar na descompilação", ES="Ignorar en descompilación"},
+    ["Save Nil Instances"] = {PT="Salvar instâncias sem pai", ES="Guardar instancias sin padre"},
+    ["Remove Player Characters"] = {PT="Remover personagens dos jogadores", ES="Quitar personajes de jugadores"},
+    ["Save Player Instance"] = {PT="Salvar instância do jogador", ES="Guardar instancia del jugador"},
+    ["Isolate StarterPlayer"] = {PT="Isolar StarterPlayer", ES="Aislar StarterPlayer"},
+    ["Ignore Default Properties"] = {PT="Ignorar propriedades padrão", ES="Ignorar propiedades predeterminadas"},
+    ["Show Status"] = {PT="Exibir estado", ES="Mostrar estado"},
+    ["[Setting: ON]"] = {PT="[Configuração: ON]", ES="[Ajuste: ON]"},
+    ["[Setting: OFF]"] = {PT="[Configuração: OFF]", ES="[Ajuste: OFF]"},
+    ["[SETTING: OFF]"] = {PT="[Configuração: OFF]", ES="[Ajuste: OFF]"},
+    ["Source unavailable"] = {PT="Código indisponível", ES="Código no disponible"},
+    ["SIRE ready"] = {PT="SIRE pronto", ES="SIRE listo"},
+    ["SIRE: analyzing source..."] = {PT="SIRE: analisando código...", ES="SIRE: analizando código..."},
+    ["SIRE: original preserved"] = {PT="SIRE: original preservado", ES="SIRE: original conservado"},
+    ["verified token edits"] = {PT="alterações verificadas", ES="cambios verificados"},
+    ["Attributes"] = {PT="Atributos", ES="Atributos"},
+    ["Appearance"] = {PT="Aparência", ES="Apariencia"},
+    ["Data"] = {PT="Dados", ES="Datos"},
+    ["Behavior"] = {PT="Comportamento", ES="Comportamiento"},
+    ["Transform"] = {PT="Transformação", ES="Transformación"},
+    ["Physics"] = {PT="Física", ES="Física"},
+    ["Collision"] = {PT="Colisão", ES="Colisión"},
+    ["Rendering"] = {PT="Renderização", ES="Renderizado"},
+    ["Animation"] = {PT="Animação", ES="Animación"},
+    ["Localization"] = {PT="Localização", ES="Localización"},
+    ["Camera"] = {PT="Câmera", ES="Cámara"},
+    ["Input"] = {PT="Entrada", ES="Entrada"},
+    ["Text"] = {PT="Texto", ES="Texto"},
+    ["Layout"] = {PT="Layout", ES="Diseño"},
+    ["Image"] = {PT="Imagem", ES="Imagen"},
+    ["Sound"] = {PT="Som", ES="Sonido"},
+    ["Surface"] = {PT="Superfície", ES="Superficie"},
+}
+
+end)()
+local ObjectVocabulary = (function()
+return {
+    ["part"] = {PT="peça", ES="pieza"},
+    ["base"] = {PT="base", ES="base"},
+    ["mesh"] = {PT="malha", ES="malla"},
+    ["union"] = {PT="união", ES="unión"},
+    ["operation"] = {PT="operação", ES="operación"},
+    ["folder"] = {PT="pasta", ES="carpeta"},
+    ["model"] = {PT="modelo", ES="modelo"},
+    ["script"] = {PT="script", ES="script"},
+    ["local"] = {PT="local", ES="local"},
+    ["module"] = {PT="módulo", ES="módulo"},
+    ["screen"] = {PT="tela", ES="pantalla"},
+    ["gui"] = {PT="GUI", ES="GUI"},
+    ["frame"] = {PT="quadro", ES="marco"},
+    ["button"] = {PT="botão", ES="botón"},
+    ["text"] = {PT="texto", ES="texto"},
+    ["label"] = {PT="rótulo", ES="etiqueta"},
+    ["image"] = {PT="imagem", ES="imagen"},
+    ["scrolling"] = {PT="rolagem", ES="desplazamiento"},
+    ["value"] = {PT="valor", ES="valor"},
+    ["string"] = {PT="texto", ES="texto"},
+    ["number"] = {PT="número", ES="número"},
+    ["bool"] = {PT="booleano", ES="booleano"},
+    ["object"] = {PT="objeto", ES="objeto"},
+    ["player"] = {PT="jogador", ES="jugador"},
+    ["character"] = {PT="personagem", ES="personaje"},
+    ["humanoid"] = {PT="humanoide", ES="humanoide"},
+    ["root"] = {PT="raiz", ES="raíz"},
+    ["head"] = {PT="cabeça", ES="cabeza"},
+    ["body"] = {PT="corpo", ES="cuerpo"},
+    ["left"] = {PT="esquerda", ES="izquierda"},
+    ["right"] = {PT="direita", ES="derecha"},
+    ["arm"] = {PT="braço", ES="brazo"},
+    ["leg"] = {PT="perna", ES="pierna"},
+    ["hand"] = {PT="mão", ES="mano"},
+    ["foot"] = {PT="pé", ES="pie"},
+    ["upper"] = {PT="superior", ES="superior"},
+    ["lower"] = {PT="inferior", ES="inferior"},
+    ["torso"] = {PT="torso", ES="torso"},
+    ["camera"] = {PT="câmera", ES="cámara"},
+    ["light"] = {PT="luz", ES="luz"},
+    ["point"] = {PT="ponto", ES="punto"},
+    ["spot"] = {PT="foco", ES="foco"},
+    ["surface"] = {PT="superfície", ES="superficie"},
+    ["sound"] = {PT="som", ES="sonido"},
+    ["effect"] = {PT="efeito", ES="efecto"},
+    ["particle"] = {PT="partícula", ES="partícula"},
+    ["emitter"] = {PT="emissor", ES="emisor"},
+    ["attachment"] = {PT="anexo", ES="accesorio"},
+    ["constraint"] = {PT="restrição", ES="restricción"},
+    ["weld"] = {PT="solda", ES="soldadura"},
+    ["motor"] = {PT="motor", ES="motor"},
+    ["door"] = {PT="porta", ES="puerta"},
+    ["window"] = {PT="janela", ES="ventana"},
+    ["wall"] = {PT="parede", ES="pared"},
+    ["floor"] = {PT="piso", ES="suelo"},
+    ["roof"] = {PT="telhado", ES="techo"},
+    ["house"] = {PT="casa", ES="casa"},
+    ["room"] = {PT="sala", ES="habitación"},
+    ["spawn"] = {PT="nascimento", ES="aparición"},
+    ["location"] = {PT="localização", ES="ubicación"},
+    ["checkpoint"] = {PT="checkpoint", ES="punto de control"},
+    ["inventory"] = {PT="inventário", ES="inventario"},
+    ["weapon"] = {PT="arma", ES="arma"},
+    ["tool"] = {PT="ferramenta", ES="herramienta"},
+    ["shop"] = {PT="loja", ES="tienda"},
+    ["menu"] = {PT="menu", ES="menú"},
+    ["settings"] = {PT="configurações", ES="ajustes"},
+    ["health"] = {PT="saúde", ES="salud"},
+    ["speed"] = {PT="velocidade", ES="velocidad"},
+    ["walk"] = {PT="caminhada", ES="caminar"},
+    ["jump"] = {PT="salto", ES="salto"},
+    ["power"] = {PT="potência", ES="potencia"},
+    ["damage"] = {PT="dano", ES="daño"},
+    ["position"] = {PT="posição", ES="posición"},
+    ["rotation"] = {PT="rotação", ES="rotación"},
+    ["size"] = {PT="tamanho", ES="tamaño"},
+    ["color"] = {PT="cor", ES="color"},
+    ["transparency"] = {PT="transparência", ES="transparencia"},
+    ["anchored"] = {PT="ancorado", ES="anclado"},
+    ["can"] = {PT="pode", ES="puede"},
+    ["collide"] = {PT="colidir", ES="colisionar"},
+    ["collision"] = {PT="colisão", ES="colisión"},
+    ["group"] = {PT="grupo", ES="grupo"},
+    ["visible"] = {PT="visível", ES="visible"},
+    ["active"] = {PT="ativo", ES="activo"},
+    ["enabled"] = {PT="ativado", ES="activado"},
+    ["disabled"] = {PT="desativado", ES="desactivado"},
+    ["parent"] = {PT="pai", ES="padre"},
+    ["name"] = {PT="nome", ES="nombre"},
+    ["class"] = {PT="classe", ES="clase"},
+    ["id"] = {PT="ID", ES="ID"},
+    ["material"] = {PT="material", ES="material"},
+    ["mass"] = {PT="massa", ES="masa"},
+    ["less"] = {PT="menor", ES="menor"},
+    ["cast"] = {PT="projetar", ES="proyectar"},
+    ["shadow"] = {PT="sombra", ES="sombra"},
+    ["reflectance"] = {PT="refletância", ES="reflectancia"},
+    ["orientation"] = {PT="orientação", ES="orientación"},
+    ["velocity"] = {PT="velocidade", ES="velocidad"},
+    ["linear"] = {PT="linear", ES="lineal"},
+    ["angular"] = {PT="angular", ES="angular"},
+    ["assembly"] = {PT="conjunto", ES="conjunto"},
+    ["network"] = {PT="rede", ES="red"},
+    ["owner"] = {PT="proprietário", ES="propietario"},
+    ["attribute"] = {PT="atributo", ES="atributo"},
+    ["controller"] = {PT="controlador", ES="controlador"},
+    ["editor"] = {PT="editor", ES="editor"},
+    ["code"] = {PT="código", ES="código"},
+    ["responsive"] = {PT="responsivo", ES="adaptable"},
+    ["scale"] = {PT="escala", ES="escala"},
+    ["layout"] = {PT="layout", ES="diseño"},
+    ["contain"] = {PT="conteúdo", ES="contenido"},
+    ["lines"] = {PT="linhas", ES="líneas"},
+    ["clear"] = {PT="limpar", ES="limpiar"},
+    ["execute"] = {PT="executar", ES="ejecutar"},
+    ["tab"] = {PT="aba", ES="pestaña"},
+    ["list"] = {PT="lista", ES="lista"},
+    ["main"] = {PT="principal", ES="principal"},
+    ["background"] = {PT="fundo", ES="fondo"},
+    ["border"] = {PT="borda", ES="borde"},
+    ["font"] = {PT="fonte", ES="fuente"},
+    ["alignment"] = {PT="alinhamento", ES="alineación"},
+    ["anchor"] = {PT="âncora", ES="ancla"},
+    ["automatic"] = {PT="automático", ES="automático"},
+    ["reset"] = {PT="redefinir", ES="restablecer"},
+    ["order"] = {PT="ordem", ES="orden"},
+    ["index"] = {PT="índice", ES="índice"},
+    ["priority"] = {PT="prioridade", ES="prioridad"},
+    ["team"] = {PT="equipe", ES="equipo"},
+    ["remote"] = {PT="remoto", ES="remoto"},
+    ["event"] = {PT="evento", ES="evento"},
+    ["function"] = {PT="função", ES="función"},
+    ["animation"] = {PT="animação", ES="animación"},
+    ["track"] = {PT="trilha", ES="pista"},
+    ["terrain"] = {PT="terreno", ES="terreno"},
+    ["water"] = {PT="água", ES="agua"},
+    ["fire"] = {PT="fogo", ES="fuego"},
+    ["smoke"] = {PT="fumaça", ES="humo"},
+    ["beam"] = {PT="feixe", ES="haz"},
+    ["trail"] = {PT="rastro", ES="rastro"},
+}
+
+end)()
+local MobileLanguage = (function()
+-- Label and display-name localization; never mutates actual Instance.Name or API keys.
+local LanguageCatalog=LanguageCatalog or require("./LanguageCatalog")
+local ObjectVocabulary=ObjectVocabulary or require("./ObjectVocabulary")
+local Language={}
+function Language.translate(lang,key)
+    local entry=LanguageCatalog[key]
+    return (entry and entry[lang]) or key
+end
+function Language.has(key) return LanguageCatalog[key]~=nil end
+function Language.next(lang) return lang=='EN' and 'PT' or lang=='PT' and 'ES' or 'EN' end
+function Language.displayName(lang,name,preserve)
+    if preserve or lang=='EN' or type(name)~='string' then return name end
+    if #name>120 or name:find('[^%w_ %-]') then return name end
+    local separated=name:gsub('(%u)(%u%l)','%1 %2'):gsub('(%l)(%u)','%1 %2'):gsub('(%a)(%d)','%1 %2'):gsub('[_%-]',' ')
+    local words,changed={},false
+    for word in separated:gmatch('%S+') do
+        local entry=ObjectVocabulary[word:lower()]
+        if entry and entry[lang] then
+            words[#words+1]=entry[lang]; changed=true
+        elseif word:match('^%d+$') then words[#words+1]=word
+        else return name end -- preserve proper names and unknown identifiers
+    end
+    return changed and table.concat(words,' ') or name
+end
+return Language
+
+end)()
+
 local oldgame = oldgame or game
 
 cloneref = cloneref or function(ref)
@@ -16725,6 +17156,9 @@ local create = function(data)
 				insts[v[1]][prop] = insts[val[1]]
 			else
 				insts[v[1]][prop] = val
+				if Main and Main.BindUIProperty and type(val)=="string" and (prop=="PlaceholderText" or (prop=="Text" and Main.IsFixedCaption(val))) then
+					Main.BindUIProperty(insts[v[1]],prop,val)
+				end
 			end
 		end
 	end
@@ -16747,7 +17181,7 @@ Main = (function()
 	Main.Elevated = false
 	Main.AllowDraggableOnMobile = true
 	Main.MissingEnv = {}
-	Main.Version = "2.2"
+	Main.Version = "2.2 + SIRE Mobile 1.3"
 	Main.Mouse = plr:GetMouse()
 	Main.AppControls = {}
 	Main.Apps = Apps
@@ -17574,159 +18008,50 @@ Main = (function()
 
 	Main.ShowGui = Main.SecureGui
 
-	Main.CreateIntro = function(initStatus) -- TODO: Must theme and show errors
-		local gui = create({
-			{1,"ScreenGui",{Name="Intro",}},
-			{2,"Frame",{Active=true,BackgroundColor3=Color3.new(0.20392157137394,0.20392157137394,0.20392157137394),BorderSizePixel=0,Name="Main",Parent={1},Position=UDim2.new(0.5,-175,0.5,-100),Size=UDim2.new(0,350,0,200),}},
-			{3,"Frame",{BackgroundColor3=Color3.new(0.17647059261799,0.17647059261799,0.17647059261799),BorderSizePixel=0,ClipsDescendants=true,Name="Holder",Parent={2},Size=UDim2.new(1,0,1,0),}},
-			{4,"UIGradient",{Parent={3},Rotation=30,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1,0),NumberSequenceKeypoint.new(1,1,0),}),}},
-			{5,"TextLabel",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,Font=4,Name="Title",Parent={3},Position=UDim2.new(0,-190,0,15),Size=UDim2.new(0,100,0,50),Text="Dex++",TextColor3=Color3.new(1,1,1),TextSize=50,TextTransparency=1,}},
-			{6,"TextLabel",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,Font=3,Name="Desc",Parent={3},Position=UDim2.new(0,-230,0,60),Size=UDim2.new(0,180,0,25),Text="Ultimate Debugging Suite",TextColor3=Color3.new(1,1,1),TextSize=18,TextTransparency=1,}},
-			{7,"TextLabel",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,Font=3,Name="StatusText",Parent={3},Position=UDim2.new(0,20,0,110),Size=UDim2.new(0,180,0,25),Text="Fetching API",TextColor3=Color3.new(1,1,1),TextSize=14,TextTransparency=1,}},
-			{8,"Frame",{BackgroundColor3=Color3.new(0.20392157137394,0.20392157137394,0.20392157137394),BorderSizePixel=0,Name="ProgressBar",Parent={3},Position=UDim2.new(0,110,0,145),Size=UDim2.new(0,0,0,4),}},
-			{9,"Frame",{BackgroundColor3=Color3.new(0.2392156869173,0.56078433990479,0.86274510622025),BorderSizePixel=0,Name="Bar",Parent={8},Size=UDim2.new(0,0,1,0),}},
-			{10,"ImageLabel",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,Image="rbxassetid://2764171053",ImageColor3=Color3.new(0.17647059261799,0.17647059261799,0.17647059261799),Parent={8},ScaleType=1,Size=UDim2.new(1,0,1,0),SliceCenter=Rect.new(2,2,254,254),}},
-			{11,"TextLabel",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,Font=3,Name="Creator",Parent={2},Position=UDim2.new(1,-110,1,-20),Size=UDim2.new(0,105,0,20),Text="Developed by Chillz.",TextColor3=Color3.new(1,1,1),TextSize=14,TextXAlignment=1,}},
-			{12,"UIGradient",{Parent={11},Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1,0),NumberSequenceKeypoint.new(1,1,0),}),}},
-			{13,"TextLabel",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,Font=3,Name="Version",Parent={2},Position=UDim2.new(1,-110,1,-35),Size=UDim2.new(0,105,0,20),Text=Main.Version,TextColor3=Color3.new(1,1,1),TextSize=14,TextXAlignment=1,}},
-			{14,"UIGradient",{Parent={13},Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1,0),NumberSequenceKeypoint.new(1,1,0),}),}},
-			{15,"ImageLabel",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,BorderSizePixel=0,Image="rbxassetid://1427967925",Name="Outlines",Parent={2},Position=UDim2.new(0,-5,0,-5),ScaleType=1,Size=UDim2.new(1,10,1,10),SliceCenter=Rect.new(6,6,25,25),TileSize=UDim2.new(0,20,0,20),}},
-			{16,"UIGradient",{Parent={15},Rotation=-30,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1,0),NumberSequenceKeypoint.new(1,1,0),}),}},
-			{17,"UIGradient",{Parent={2},Rotation=-30,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1,0),NumberSequenceKeypoint.new(1,1,0),}),}},
-			{18,"UIDragDetector", {Parent={2}}}
-		})
-		Main.ShowGui(gui)
-		local backGradient = gui.Main.UIGradient
-		local outlinesGradient = gui.Main.Outlines.UIGradient
-		local holderGradient = gui.Main.Holder.UIGradient
-		local titleText = gui.Main.Holder.Title
-		local descText = gui.Main.Holder.Desc
-		local versionText = gui.Main.Version
-		local versionGradient = versionText.UIGradient
-		local creatorText = gui.Main.Creator
-		local creatorGradient = creatorText.UIGradient
-		local statusText = gui.Main.Holder.StatusText
-		local progressBar = gui.Main.Holder.ProgressBar
-		local tweenS = service.TweenService
+	Main.CreateIntro = function(initStatus)
+		return MobileStartupCard.create(Main.ShowGui,initStatus)
+	end
 
-		local renderStepped = service.RunService.RenderStepped
-		local signalWait = renderStepped.wait
-		local fastwait = function(s)
-			if not s then return signalWait(renderStepped) end
-			local start = tick()
-			while tick() - start < s do signalWait(renderStepped) end
-		end
-
-		statusText.Text = initStatus
-
-		local function tweenNumber(n,ti,func)
-			local tweenVal = Instance.new("IntValue")
-			tweenVal.Value = 0
-			tweenVal.Changed:Connect(func)
-			local tween = tweenS:Create(tweenVal,ti,{Value = n})
-			tween:Play()
-			tween.Completed:Connect(function()
-				tweenVal:Destroy()
-			end)
-		end
-
-		local ti = TweenInfo.new(0.4,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
-		tweenNumber(100,ti,function(val)
-			val = val/200
-			local start = NumberSequenceKeypoint.new(0,0)
-			local a1 = NumberSequenceKeypoint.new(val,0)
-			local a2 = NumberSequenceKeypoint.new(math.min(0.5,val+math.min(0.05,val)),1)
-			if a1.Time == a2.Time then a2 = a1 end
-			local b1 = NumberSequenceKeypoint.new(1-val,0)
-			local b2 = NumberSequenceKeypoint.new(math.max(0.5,1-val-math.min(0.05,val)),1)
-			if b1.Time == b2.Time then b2 = b1 end
-			local goal = NumberSequenceKeypoint.new(1,0)
-			backGradient.Transparency = NumberSequence.new({start,a1,a2,b2,b1,goal})
-			outlinesGradient.Transparency = NumberSequence.new({start,a1,a2,b2,b1,goal})
-		end)
-
-		fastwait(0.4)
-
-		tweenNumber(100,ti,function(val)
-			val = val/166.66
-			local start = NumberSequenceKeypoint.new(0,0)
-			local a1 = NumberSequenceKeypoint.new(val,0)
-			local a2 = NumberSequenceKeypoint.new(val+0.01,1)
-			local goal = NumberSequenceKeypoint.new(1,1)
-			holderGradient.Transparency = NumberSequence.new({start,a1,a2,goal})
-		end)
-
-		tweenS:Create(titleText,ti,{Position = UDim2.new(0,60,0,15), TextTransparency = 0}):Play()
-		tweenS:Create(descText,ti,{Position = UDim2.new(0,20,0,60), TextTransparency = 0}):Play()
-
-		local function rightTextTransparency(obj)
-			tweenNumber(100,ti,function(val)
-				val = val/100
-				local a1 = NumberSequenceKeypoint.new(1-val,0)
-				local a2 = NumberSequenceKeypoint.new(math.max(0,1-val-0.01),1)
-				if a1.Time == a2.Time then a2 = a1 end
-				local start = NumberSequenceKeypoint.new(0,a1 == a2 and 0 or 1)
-				local goal = NumberSequenceKeypoint.new(1,0)
-				obj.Transparency = NumberSequence.new({start,a2,a1,goal})
-			end)
-		end
-		rightTextTransparency(versionGradient)
-		rightTextTransparency(creatorGradient)
-
-		fastwait(0.9)
-
-		local progressTI = TweenInfo.new(0.25,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
-
-		tweenS:Create(statusText,progressTI,{Position = UDim2.new(0,20,0,120), TextTransparency = 0}):Play()
-		tweenS:Create(progressBar,progressTI,{Position = UDim2.new(0,60,0,145), Size = UDim2.new(0,100,0,4)}):Play()
-
-		fastwait(0.25)
-
-		local function setProgress(text,n)
-			statusText.Text = text
-			tweenS:Create(progressBar.Bar,progressTI,{Size = UDim2.new(n,0,1,0)}):Play()
-		end
-
-		local function close()
-			tweenS:Create(titleText,progressTI,{TextTransparency = 1}):Play()
-			tweenS:Create(descText,progressTI,{TextTransparency = 1}):Play()
-			tweenS:Create(versionText,progressTI,{TextTransparency = 1}):Play()
-			tweenS:Create(creatorText,progressTI,{TextTransparency = 1}):Play()
-			tweenS:Create(statusText,progressTI,{TextTransparency = 1}):Play()
-			tweenS:Create(progressBar,progressTI,{BackgroundTransparency = 1}):Play()
-			tweenS:Create(progressBar.Bar,progressTI,{BackgroundTransparency = 1}):Play()
-			tweenS:Create(progressBar.ImageLabel,progressTI,{ImageTransparency = 1}):Play()
-
-			tweenNumber(100,TweenInfo.new(0.4,Enum.EasingStyle.Back,Enum.EasingDirection.In),function(val)
-				val = val/250
-				local start = NumberSequenceKeypoint.new(0,0)
-				local a1 = NumberSequenceKeypoint.new(0.6+val,0)
-				local a2 = NumberSequenceKeypoint.new(math.min(1,0.601+val),1)
-				if a1.Time == a2.Time then a2 = a1 end
-				local goal = NumberSequenceKeypoint.new(1,a1 == a2 and 0 or 1)
-				holderGradient.Transparency = NumberSequence.new({start,a1,a2,goal})
-			end)
-
-			fastwait(0.5)
-			gui.Main.BackgroundTransparency = 1
-			outlinesGradient.Rotation = 30
-
-			tweenNumber(100,ti,function(val)
-				val = val/100
-				local start = NumberSequenceKeypoint.new(0,1)
-				local a1 = NumberSequenceKeypoint.new(val,1)
-				local a2 = NumberSequenceKeypoint.new(math.min(1,val+math.min(0.05,val)),0)
-				if a1.Time == a2.Time then a2 = a1 end
-				local goal = NumberSequenceKeypoint.new(1,a1 == a2 and 1 or 0)
-				outlinesGradient.Transparency = NumberSequence.new({start,a1,a2,goal})
-				holderGradient.Transparency = NumberSequence.new({start,a1,a2,goal})
-			end)
-
-			fastwait(0.45)
-			gui:Destroy()
-		end
-
-		return {SetProgress = setProgress, Close = close, Object = gui}
+	local languageBindings = setmetatable({}, {__mode="k"})
+	local function getLanguage()
+		local lang=Settings.UILanguage
+		return (lang=="PT" or lang=="ES") and lang or "EN"
+	end
+	Main.GetUILanguage = getLanguage
+	Main.DisplayPropertyName = function(key)
+		local translated=MobileLanguage.translate(getLanguage(),key)
+		if translated~=key then return translated end
+		return MobileLanguage.displayName(getLanguage(),key,false)
+	end
+	Main.DisplayObjectName = function(obj)
+		local raw=tostring(obj)
+		local ok,root=pcall(function() return obj.Parent==game or obj==game end)
+		return MobileLanguage.displayName(getLanguage(),raw,not ok or root)
+	end
+	Main.UIText = function(key) return MobileLanguage.translate(getLanguage(),key) end
+	Main.BindUIText = function(obj,key)
+		if type(obj)=="table" then obj=obj.Gui end
+		if not obj then return end
+		languageBindings[obj]={key=key,prop="Text"}
+		obj.Text=Main.UIText(key)
+	end
+	local fixedCaptions={ ["Basic Colors"]=true,["Custom Colors (RC = Set)"]=true,["More Colors"]=true,["Red:"]=true,["Green:"]=true,["Blue:"]=true,["Hue:"]=true,["Sat:"]=true,["Val:"]=true,Color=true,Envelope=true,Time=true,Value=true,Reset=true,Delete=true,OK=true, ["Add Attribute"]=true }
+	Main.IsFixedCaption=function(key) return fixedCaptions[key]==true end
+	Main.BindUIProperty = function(obj,prop,key)
+		if not MobileLanguage.has(key) then return end
+		if prop=="Text" and obj:IsA("TextBox") then return end
+		languageBindings[obj]={key=key,prop=prop}
+		obj[prop]=Main.UIText(key)
+	end
+	Main.CycleLanguage = function()
+		local language=MobileLanguage.next(getLanguage())
+		Settings.UILanguage=language
+		for obj,b in pairs(languageBindings) do if obj.Parent then obj[b.prop]=Main.UIText(b.key) end end
+		if Explorer and Explorer.Update then pcall(function() Explorer.Update(); Explorer.Refresh() end) end
+		if Properties and Properties.Update then pcall(function() Properties.Update(); Properties.Refresh() end) end
+		if ScriptViewer and ScriptViewer.RefreshLanguage then ScriptViewer.RefreshLanguage() end
+		if env.writefile then pcall(function() env.writefile("DexSettings.json",Main.ExportSettings()) end) end
+		return language
 	end
 
 	Main.CreateApp = function(data)
@@ -17777,7 +18102,7 @@ Main = (function()
 
 		local ySize = service.TextService:GetTextSize(data.Name,14,Enum.Font.SourceSans,Vector2.new(62,999999)).Y
 		app.Main.Size = UDim2.new(1,0,0,math.clamp(46+ySize,60,74))
-		app.Main.AppName.Text = data.Name
+		Main.BindUIText(app.Main.AppName,data.Name)
 
 		app.Main.InputBegan:Connect(function(input)
 			if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
@@ -17817,7 +18142,7 @@ Main = (function()
 	Main.SetMainGuiOpen = function(val)
 		Main.MainGuiOpen = val
 
-		Main.MainGui.OpenButton.Text = val and "Close" or "Dex++"
+		Main.MainGui.OpenButton.Text = val and Main.UIText("Close") or "Dex++"
 		if val then Main.MainGui.OpenButton.MainFrame.Visible = true end
 		Main.MainGui.OpenButton.MainFrame:TweenSize(val and UDim2.new(0,224,0,200) or UDim2.new(0,0,0,0),Enum.EasingDirection.Out,Enum.EasingStyle.Quad,0.2,true)
 		--Main.MainGui.OpenButton.BackgroundTransparency = val and 0 or (Lib.CheckMouseInGui(Main.MainGui.OpenButton) and 0 or 0.2)
@@ -17895,7 +18220,16 @@ Main = (function()
 		
 		local infoDexIntro, isInfoCD
 		
-		openButton.MainFrame.BottomFrame.Settings.Visible = false -- hide it for now
+		local languageButton = openButton.MainFrame.BottomFrame.Settings
+		languageButton.Visible = true
+		languageButton.Icon.Visible = false
+		languageButton.Size = UDim2.new(0,48,1,0)
+		languageButton.Position = UDim2.new(1,-76,0,0)
+		languageButton.Text = getLanguage()
+		languageButton.Activated:Connect(function()
+			languageButton.Text = Main.CycleLanguage()
+			Main.MainGui.OpenButton.Text = Main.MainGuiOpen and Main.UIText("Close") or "Dex++"
+		end)
 		
 		openButton.MainFrame.BottomFrame.Information.MouseButton1Click:Connect(function()
 			local duration = 1
@@ -17994,7 +18328,7 @@ Main = (function()
 		
 		Main.InitEnv()
 		Main.LoadSettings()
-		
+		if service.UserInputService.TouchEnabled and Settings.Window then Settings.Window.Transparency=0 end
 		Main.SetupFilesystem()
 
 		-- Load Lib
@@ -18046,13 +18380,13 @@ Main = (function()
 		intro.SetProgress("Fetching API",0.35)
 		API = Main.FetchAPI(
 			function()
-				intro.SetProgress("Fetching API, Please Wait.",0.4)
+				intro.SetProgress("Downloading API definitions",0.4)
 			end,
 			function()
-				intro.SetProgress("Fetching API, Please Wait Due To Huge API File To Download.",0.45)
+				intro.SetProgress("Downloading API definitions",0.45)
 			end,
 			function()
-				intro.SetProgress("Fetching API, LOL STILL DOWNlOADING? bad wifi xD",0.475)
+				intro.SetProgress("Still downloading API definitions",0.475)
 			end
 		)
 		Lib.FastWait()

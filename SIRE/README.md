@@ -1,50 +1,58 @@
-# DeX original + SIRE V6 — Rename workspace integration
+# DeX Original — Mobile Inline 1.3
 
-This package is a reversible patch, not a replacement Dex distribution. It targets the exact `DeX-Explorer-main (1).zip` originally supplied. It adds a button to the original Notepad / ScriptViewer, which opens a separate manual-source analysis workspace using the original Lib.Window and Lib.CodeFrame. The source workspace does not read the selected script, retrieve protected data, execute the input, or transmit it. The original upstream project is not bundled. Existing upstream behavior, including its external integrations, is not audited or endorsed by this patch.
+Reversible patch for the exact original archive `DeX-Explorer-main (1).zip` supplied by the user. Original UI, module structure and editor are retained. The patch updates `main.lua`, `Lib.lua`, `Explorer.lua`, `ScriptViewer.lua`, `Properties.lua`, `ModelViewer.lua` and `SaveInstance.lua`. The Source Lab window and its button are removed. The existing source viewer passes its already-produced source string to a local SIRE text transformer before rendering it. It adds no extraction API, permission escalation, or bytecode access, and does not execute source during analysis. Use only code you own or have permission to inspect. Upstream code and external dependencies are not audited.
 
-## Apply in Termux
+## Mobile
+
+- Tap selects. A swipe that starts moving before the 0.45 s hold threshold scrolls. Hold a row for 0.45 s and then move to initiate the original drag operation. Hold without movement opens the existing context menu when released. Row identity and the owning input are checked. A cancelled touch does not commit a drop.
+- Explorer row height increases from 20 to 28 px on touch devices. Scroll calculations and visible row counts use that same value. Existing desktop row size is unchanged.
+- Notepad has larger toolbar controls, a responsive initial size and a compact analysis status line. A new request or clear action invalidates earlier analyses. The editor, syntax coloring and line numbers are the original Dex components.
+- Shared window chrome is opaque on touch, with a dark-blue palette; title-bar dragging tracks the same finger. This is not a redesign of every control or context menu.
+- Startup card lists English change notes and reports progress in the console. Menu footer cycles EN, PT, ES; window titles, main app labels, registered context-menu items, known controls, property labels and recognized child names are translated. Unknown/custom labels and some dynamic text remain in English; actual services, identifiers, paths and property values are untouched. Uses existing settings persistence when available.
+
+## Copy large scripts
+
+The Notepad automatically shows a horizontal row of copy tabs when its existing text exceeds 200 lines or 12,000 bytes. Tap each numbered tab in order, pasting each part directly after the previous part without adding/removing characters or Markdown fences. Copy buttons use the existing clipboard callback only. Asterisks indicate an exceptionally long individual line was split at a UTF-8 boundary. The selected part is highlighted; switching source resets the tabs. If the editor text changes, the next copy action rebuilds the plan. Concatenating the pieces exactly reproduces the existing CodeFrame:GetText() result (not a guarantee of original pre-editor formatting). Clipboard/paste limits differ by app and device; copying is not verified on Android.
+
+## Rename
+
+Recognizes v1, v_u_1, u_1 and related generic spellings. SIRE uses declaration evidence, references, type knowledge and an exact same-line function-name annotation as a hint. Newline-split and length expressions have improved names. The source-string adapter cooperatively processes large files and only displays verified changes; unsupported syntax, conflicting evidence, errors, or size limits preserve the input. Names are inferred, not guaranteed original. The original parser limitations remain, including interpolated strings. The project-analysis and learning modules are retained in the SIRE sources; the separate UI for these is intentionally removed.
+
+## Build and publish (Termux)
+
+Keep this archive and the original ZIP in Download. Extract both into a new directory, then apply and compile:
 
 ```sh
-pkg install python unzip -y
-termux-setup-storage
+pkg install python unzip git -y
 cd ~/storage/downloads
-unzip -o 'DeX-Explorer-main (1).zip' -d ~/dex-original-sire
-unzip -o DeX-Rename-Integration.zip -d ~/dex-original-sire
-cd ~/dex-original-sire
-python DeX-Rename-Integration/apply.py DeX-Explorer-main
-cd DeX-Explorer-main
-python build.py
+work=$(mktemp -d "$HOME/dex-inline.XXXXXX")
+unzip -q 'DeX-Explorer-main (1).zip' -d "$work"
+unzip -q DeX-Mobile-Inline-1.3.zip -d "$work"
+python "$work/DeX-Rename-Integration/apply.py" "$work/DeX-Explorer-main" && (cd "$work/DeX-Explorer-main" && python build.py)
+cp "$work/DeX-Explorer-main/out.lua" ~/storage/downloads/out.lua
 ```
 
-The original builder creates `out.lua`. The patch is designed for the original file layout; it refuses unknown hashes and saves an exact backup in `.sire-backup`. The output is a local build, not a validated executor release. Use only in an environment where you are authorized to work with the source.
+After verifying the output, run `bash "$work/DeX-Rename-Integration/publish-termux.sh" "$work/DeX-Explorer-main"` to update the user's existing repository. Uses a fresh clone, no force push, does not publish original backups. Review git status before confirming the push. You need valid GitHub credentials.
 
-## Restore
+The installer refuses unknown upstream file hashes and supports `python apply.py PATH --restore`. Edit modular sources, not generated output.
 
-From `~/dex-original-sire`:
+## Editable modules
 
-```sh
-python DeX-Rename-Integration/apply.py DeX-Explorer-main --restore
-cd DeX-Explorer-main
-python build.py
-```
-
-## Interface
-
-Open original Notepad, then `Rename`. The original bottom controls remain and have larger 32 px touch targets. The new window contains Source, Suggestions, Preview, Batches, Learning, Project. Source is a native paste-friendly editor. Suggestions list binding IDs and evidence. Preview holds exact output, with an optional highlighted view via the original CodeFrame (40 KB cap because the original editor transforms tabs). Use in Source changes only the analysis workspace; Undo restores a previous text. Learning is in-memory and explicit review is required. Batch joining preserves chunk order and content. Project expects JSON with explicit import mappings; it does not execute require. Example:
-
-```json
-[{"id":"Inventory","source":"local M={}; function M.fetch() return obj.Health end; return M"},{"id":"Client","source":"local inventory=require(\"./Inventory\"); local v1=inventory.fetch(); print(v1)","imports":{"./Inventory":"Inventory"}}]
-```
-
-The engine and API catalog are from the supplied V1.5.2 bundle. The engine is loaded lazily when the new window opens. Existing DeX modules are not rewritten, including original Explorer, Properties, Console, ModelViewer, Lib, SaveInstance, header and main. No new extraction, privileged API or decompiler integration is added. No network code is added to the Rename workspace; HttpService is used only to decode pasted JSON. Project analysis is synchronous in a deferred callback and may still pause on large projects. The exact preview is always sourced from the verified analyzer output; highlighted rendering is for display only. Mobile keyboard and viewport behavior require device testing.
+- `src/Integration/Viewer/AutomaticNames.luau`: pure local source-string transformation.
+- `src/Integration/Input/TouchGesture.luau`: owned gestures and cleanup.
+- `src/Integration/Input/GestureMode.luau`: hold-to-drag versus scroll classification.
+- `src/Integration/Interface/StartupCard.luau`: startup progress and English changelog.
+- `src/Integration/Interface/Language.luau`: display-only localization logic.
+- `src/Integration/Interface/LanguageCatalog.luau`: UI dictionary.
+- `src/Integration/Interface/ObjectVocabulary.luau`: child-name vocabulary.
+- `src/Integration/Viewer/CopyBatches.luau`: exact byte ranges and limits.
+- `src/Integration/Viewer/CopyTabs.luau`: inline numbered copy controls.
+- `patches/localization.py`: UI label and property-display integration.
+- `src/Analysis/`: SIRE semantic inference engine, parser, API data, project and feedback logic.
+- `patches/`: independent patchers for editor, explorer, click routing, row layout, window, main interface, and script viewer.
 
 ## Validation
 
-- Official Luau CLI compiled the standalone analyzer, integration addon, patched ScriptViewer and complete original build on a temporary copy.
-- The original archive files were compared byte-for-byte: only modules/ScriptViewer.lua changed.
-- Restore and reapply tested.
-- 1900 existing engine tests passed (33 semantic, 12 behavioral, 24 regression, 606 V6, 1025 API, 200 batches).
-- One additional mock UI scenario passed with mount, analyze, highlight, apply, undo, teach/review, batch joining, project navigation. This is a test-double simulation, not a Roblox client.
-- No Delta, live Roblox, actual touch, FPS, network integrations or original extraction features tested. The patch is not a guarantee of runtime compatibility or bug-free operation.
+See `docs/VALIDATION.md` for results from the official Luau CLI. Roblox GUI behavior was not executed on a physical Android device. Gesture cases are simulations and the reparenting path is preserved from upstream rather than exercised in a live game. No runtime FPS, Delta compatibility or comprehensive upstream audit is claimed. The language option is partial.
 
-Licenses for the upstream base and API catalog are included. The patch does not include the original upstream files. See `docs` for test logs.
+References: https://create.roblox.com/docs/reference/engine/classes/InputObject ; https://create.roblox.com/docs/reference/engine/classes/GuiObject ; https://create.roblox.com/docs/production/publishing/adaptive-design ; https://create.roblox.com/docs/luau/scope . Original contributor credits remain in the original upstream license and information menu.

@@ -49,8 +49,8 @@ local function getPath(obj)
 	end
 end
 
--- SIRE V6 MANUAL WORKSPACE START
-local function createSIREWindow(Lib)
+local cachedAnalyzer
+local function loadSIREAnalyzer()
 local Tokenizer = (function()
 -- Local, conservative identifier suggestions. No execution or networking.
 local A = {}
@@ -135,7 +135,7 @@ local function clean(s)
     return s
 end
 local function generic(v)
-    return v:match('^[vualp]%d+$') or v:match('^var_?%d+$') or v:match('^arg_?%d+$') or v:match('^tmp_?%d+$') or v:match('^local_?%d+$')
+    return v:match('^[vualp]%d+$') or v:match('^[vualp]_[ualp]_%d+$') or v:match('^[vualp]_%d+$') or v:match('^var_?%d+$') or v:match('^arg_?%d+$') or v:match('^tmp_?%d+$') or v:match('^local_?%d+$')
 end
 local function literal(t)
     if t and t.kind=='string' then return t.value:match('^["\']([%w_ ]+)["\']$') end
@@ -338,7 +338,7 @@ function P.parse(source,tokenLimit,step)
     end
     block=function() pushDepth(); while v()~='<eof>' and not stop[v()] do statement() end; popDepth() end
     block(); if pos<=#t then fail('Unexpected block terminator') end
-    return {tokens=t,bindings=bindings,refs=refs,occupied=occupied,assignments=assignments,calls=calls,members=members,functions=functions,loops=loops,scopes=scopes,returns=returns}
+    return {source=source,tokens=t,bindings=bindings,refs=refs,occupied=occupied,assignments=assignments,calls=calls,members=members,functions=functions,loops=loops,scopes=scopes,returns=returns}
 end
 return P
 
@@ -2210,11 +2210,12 @@ local function guess(e,slot)
         if slot and slot>1 then return nil end
         if e.method then
             if e.method=='GetService' and global(e.base)=='game' then return lit(e.args[1]),98,'service literal' end
-            if e.method=='WaitForChild' or e.method=='FindFirstChild' or e.method=='FindFirstChildOfClass' or e.method=='FindFirstChildWhichIsA' then return lit(e.args[1]),92,'child/class literal' end
+            if e.method=='WaitForChild' or e.method=='FindFirstChild' or e.method=='FindFirstChildOfClass' or e.method=='FindFirstChildWhichIsA' then return lit(e.args[1]),100,'child/class literal' end
             if e.method=='GetAttribute' then return lit(e.args[1]),87,'attribute literal' end
             if Knowledge.methods[e.method] then return Knowledge.methods[e.method],85,'method result '..e.method end
         elseif p=='Instance.new' then return lit(e.args[1]),98,'instance class'
         elseif p=='require' then local a=e.args[1]; if a and a.kind=='member' then return a.name..'Module',88,'module member' end
+        elseif p=='string.split' and e.args[2] and e.args[2].kind=='literal' and (e.args[2].token.value=='"\\n"' or e.args[2].token.value=="'\\n'") then return 'lines',98,'newline split'
         elseif Roles.constructors[p] then return Roles.constructors[p],90,'constructor '..p
         elseif Knowledge.calls[p] then return Knowledge.calls[p],85,'call result '..p
         elseif e.base.kind=='member' then
@@ -2223,10 +2224,11 @@ local function guess(e,slot)
             if lib and Knowledge.libraries[lib] and Knowledge.libraries[lib][m] then return Knowledge.libraries[lib][m],85,'library result '..p end
         end
     elseif e.kind=='member' then
+        if path(e)=='script.Parent' then return 'scriptParent',96,'script parent' end
         if path(e)=='workspace.CurrentCamera' then return 'camera',98,'current camera' end
         if Roles.constructors[path(e)] then return Roles.constructors[path(e)],85,'known member' end
         return Roles.memberValues[e.name] or e.name,82,'member value '..e.name
-    elseif e.kind=='unary' and e.op=='#' then return 'itemCount',65,'length result'
+    elseif e.kind=='unary' and e.op=='#' then return 'itemCount',82,'length result'
     elseif e.kind=='table' then return 'items',30,'table literal'
     elseif e.kind=='literal' then
         if e.token.kind=='number' then return 'numberValue',20,'numeric literal' end
@@ -2243,6 +2245,13 @@ function G.collect(model,step,hints)
     local infer=ApiInference.new(model,step)
     local links,fnBindings={},{}
     for _,b in ipairs(model.bindings) do
+        -- Exact same-line function metadata, never a general comment replacement.
+        if b.role=='function' and Rules.generic(b.name) and model.source then
+            local finish=model.source:find('\n',b.token.last+1,true) or (#model.source+1)
+            local tail=model.source:sub(b.token.last+1,finish-1)
+            local declared=tail:match('^%s*%([^()]*%)%s*%-%-%s*name:%s*([%a_][%w_]*)%s*$')
+            if declared then offer(b,declared,98,'explicit function name metadata') end
+        end
         if b.annotation and ApiCatalog.types[b.annotation] then
             local n=Roles.typeRoles[b.annotation] or b.annotation
             -- A type is useful evidence, not a guarantee of semantic role.
@@ -2611,200 +2620,172 @@ return A
 
 end)()
 
-local mount = (function()
--- Manual source workspace mounted in the original DeX window library.
--- Input is independent of the game tree and Notepad's current script.
-local function mountRenameWindow(Lib, A)
-    local window=Lib.Window.new()
-    window:SetTitle('SIRE V6 | Rename Workspace')
-    local cam=workspace.CurrentCamera
-    local view=cam and cam.ViewportSize or Vector2.new(700,540)
-    window:Resize(math.max(250,math.min(660,view.X-32)),math.max(230,math.min(540,view.Y-90)))
-    local host=window.GuiElems.Content
-    local bg=Color3.fromRGB(38,38,38)
-    local panel=Color3.fromRGB(49,49,49)
-    local text=Color3.fromRGB(230,230,230)
-    local accent=Color3.fromRGB(65,105,155)
-    local function new(class,parent,props)
-        local obj=Instance.new(class)
-        for k,v in pairs(props) do obj[k]=v end
-        obj.Parent=parent
-        return obj
-    end
-    local function button(parent,name,pos,size,fn)
-        local b=new('TextButton',parent,{Position=pos,Size=size,Text=name,TextColor3=text,TextSize=13,Font=Enum.Font.SourceSans,BackgroundColor3=panel,BorderSizePixel=0,AutoButtonColor=true})
-        b.Activated:Connect(fn)
-        return b
-    end
-    local function label(parent,value,pos,size)
-        return new('TextLabel',parent,{Position=pos,Size=size,Text=value,TextColor3=text,TextSize=13,Font=Enum.Font.SourceSans,TextWrapped=true,TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1})
-    end
-    local function input(parent,hint,pos,size,multi)
-        return new('TextBox',parent,{Position=pos,Size=size,Text='',PlaceholderText=hint,TextColor3=text,TextSize=14,Font=Enum.Font.Code,BackgroundColor3=bg,BorderSizePixel=0,ClearTextOnFocus=false,MultiLine=multi or false,TextWrapped=multi or false,TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=multi and Enum.TextYAlignment.Top or Enum.TextYAlignment.Center})
-    end
-    local function editor(parent,hint,top)
-        local sc=new('ScrollingFrame',parent,{Position=UDim2.fromOffset(0,top),Size=UDim2.new(1,0,1,-top),BackgroundColor3=bg,BorderSizePixel=0,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollBarThickness=5,ScrollingDirection=Enum.ScrollingDirection.Y})
-        local box=input(sc,hint,UDim2.fromOffset(4,3),UDim2.new(1,-13,0,180),true)
-        box.AutomaticSize=Enum.AutomaticSize.Y
-        return box
-    end
-    local tabs=new('ScrollingFrame',host,{Size=UDim2.new(1,0,0,36),CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.X,ScrollingDirection=Enum.ScrollingDirection.X,ScrollBarThickness=3,BackgroundTransparency=1,BorderSizePixel=0})
-    new('UIListLayout',tabs,{FillDirection=Enum.FillDirection.Horizontal,SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,3)})
-    local body=new('Frame',host,{Position=UDim2.fromOffset(0,38),Size=UDim2.new(1,0,1,-70),BackgroundTransparency=1})
-    local status=label(host,'Paste source manually. Nothing is executed.',UDim2.new(0,4,1,-30),UDim2.new(1,-8,0,30))
-    local pages,buttons={},{}
-    local function show(name)
-        for k,p in pairs(pages) do p.Visible=k==name; buttons[k].BackgroundColor3=k==name and accent or panel end
-    end
-    for i,name in ipairs({'Source','Suggestions','Preview','Batches','Learning','Project'}) do
-        pages[name]=new('Frame',body,{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Visible=false})
-        local b=button(tabs,name,UDim2.new(),UDim2.fromOffset(100,32),function() show(name) end)
-        b.LayoutOrder=i; buttons[name]=b
-    end
-    local function say(s) status.Text=tostring(s) end
-    local source=editor(pages.Source,'Paste your own Luau code here',68)
-    local resultBox=editor(pages.Preview,'No verified preview yet',68)
-    resultBox.TextEditable=false
-    local profile=A.newProfile()
-    local report,activeJob,history=nil,nil,{}
-    local activeSource=nil
-    local revision=0
-    local mode=1
-    local modeNames={'Normal','Large','Giant'}
-    local function opts() return {large=mode>=2,giant=mode==3} end
-    local function checkpoint()
-        if #source.Text>1000000 then return end
-        if #history>=4 then table.remove(history,1) end
-        history[#history+1]=source.Text
-    end
-    local function invalidate()
-        if activeJob then activeJob:cancel(); activeJob=nil end
-        activeSource=nil; report=nil; resultBox.Text=''
-    end
-    local function row(parent,y,left,right,fn1,fn2)
-        button(parent,left,UDim2.fromOffset(0,y),UDim2.new(.5,-2,0,32),fn1)
-        return button(parent,right,UDim2.new(.5,2,0,y),UDim2.new(.5,-2,0,32),fn2)
-    end
-    local filter=input(pages.Suggestions,'Filter by name or evidence',UDim2.fromOffset(0,0),UDim2.new(1,0,0,34),false)
-    local suggestions=new('ScrollingFrame',pages.Suggestions,{Position=UDim2.fromOffset(0,36),Size=UDim2.new(1,0,1,-36),CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollBarThickness=5,BackgroundColor3=bg,BorderSizePixel=0})
-    new('UIListLayout',suggestions,{SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,3)})
-    local function render()
-        for _,o in ipairs(suggestions:GetChildren()) do if o:IsA('GuiObject') then o:Destroy() end end
-        if not report then return end
-        local q=filter.Text:lower(); local count=0
-        for _,item in ipairs(report.items) do
-            local line=string.format('#%d | Line %d | %s -> %s\n%d/99 | %s | %s',item.bindingId,item.line,item.old,item.new,item.score,item.safe and 'Preview eligible' or 'Review only',item.reason)
-            if q=='' or line:lower():find(q,1,true) then
-                count+=1; if count>150 then label(suggestions,'More results: refine filter.',UDim2.new(),UDim2.new(1,-8,0,35)); break end
-                local entry=label(suggestions,line,UDim2.new(),UDim2.new(1,-8,0,76)); entry.LayoutOrder=count
-            end
-        end
-    end
-    filter.FocusLost:Connect(render)
-    source:GetPropertyChangedSignal('Text'):Connect(function()
-        if (report and report.source==source.Text) or (activeJob and activeSource==source.Text) then return end
-        revision+=1; invalidate()
-    end)
-    local function analyze()
-        invalidate()
-        if source.Text=='' then say('Paste source first.'); return end
-        local original=source.Text
-        local job=A.start(original,profile,opts()); activeJob=job; activeSource=original
-        task.spawn(function()
-            while activeJob==job and not job.done do
-                local phase,r=job:step()
-                if phase then say(phase.phase..' '..tostring(phase.processed)..' / '..tostring(phase.total)) end
-                if r and activeJob==job then
-                    activeJob=nil; activeSource=nil
-                    if source.Text~=original then return end
-                    report=r; resultBox.Text=A.preview(r); render(); say(r.reason); show('Suggestions'); return
-                end
-                task.wait()
-            end
-        end)
-    end
-    row(pages.Source,0,'Analyze','Cancel',analyze,function() invalidate(); say('Cancelled') end)
-    local modeButton
-    modeButton=row(pages.Source,34,'Undo','Mode: Normal',function() if #history>0 then source.Text=table.remove(history); say('Previous source restored') else say('No undo history') end end,function() mode=mode%3+1; modeButton.Text='Mode: '..modeNames[mode]; invalidate(); say('Mode changed') end)
-    local highlightWindow,highlightEditor
-    row(pages.Preview,0,'Use in Source','Select result',function()
-        if not report or not report.verified or not report.canApply or report.source~=source.Text then say('No verified current preview'); return end
-        local output=report.output; checkpoint(); source.Text=output; show('Source'); say('Preview copied to workspace only')
-    end,function()
-        if resultBox.Text~='' then resultBox.TextEditable=true; resultBox:CaptureFocus(); resultBox.SelectionStart=1; resultBox.CursorPosition=#resultBox.Text+1 end
-    end)
-    resultBox.FocusLost:Connect(function() resultBox.TextEditable=false; if report then resultBox.Text=report.output end end)
-    row(pages.Preview,34,'Highlight','Original',function()
-        if not report then say('Analyze first'); return end
-        if #report.output>40000 then say('Highlighted viewer limited to 40 KB; exact preview is still available.'); return end
-        if not highlightWindow then
-            highlightWindow=Lib.Window.new(); highlightWindow:SetTitle('SIRE | Highlighted Preview')
-            highlightWindow:Resize(math.max(250,math.min(600,view.X-32)),math.max(230,math.min(460,view.Y-90)))
-            highlightEditor=Lib.CodeFrame.new(); highlightEditor.Frame.Size=UDim2.fromScale(1,1); highlightEditor.Frame.Parent=highlightWindow.GuiElems.Content
-        end
-        highlightEditor:SetText(report.output); highlightWindow:Show(); say('Highlighted display only; exact text remains in Preview')
-    end,function() if report then resultBox.Text=report.source; say('Showing original; use Highlight for renamed output') end end)
-    local chunks,bytes={},0
-    local chunk=editor(pages.Batches,'Paste exact consecutive chunks',104)
-    local chunkStatus=label(pages.Batches,'0 chunks / 0 bytes',UDim2.fromOffset(0,0),UDim2.new(1,0,0,34))
-    local function updateChunks() chunkStatus.Text=string.format('%d chunks / %d bytes',#chunks,bytes) end
-    row(pages.Batches,35,'Append','Remove last',function()
-        local t=chunk.Text; if #t==0 or #chunks>=4096 or bytes+#t>1000000 then say('Empty chunk or budget exceeded'); return end
-        chunks[#chunks+1]=t; bytes+=#t; chunk.Text=''; updateChunks()
-    end,function() local t=table.remove(chunks); if t then bytes-=#t end; updateChunks() end)
-    row(pages.Batches,69,'Join into Source','Clear queue',function()
-        if #chunks==0 then say('No chunks'); return end
-        checkpoint(); mode=3; modeButton.Text='Mode: Giant'; source.Text=table.concat(chunks); show('Source'); say('Joined; analyze to resolve shared references')
-    end,function() table.clear(chunks); bytes=0; updateChunks() end)
-    local learn=pages.Learning
-    local id=input(learn,'Binding ID',UDim2.fromOffset(0,0),UDim2.new(1,0,0,34),false)
-    local name=input(learn,'Preferred identifier',UDim2.fromOffset(0,36),UDim2.new(1,0,0,34),false)
-    label(learn,'Enter the binding ID from Suggestions. Learning is local to this session and requires review.',UDim2.fromOffset(0,106),UDim2.new(1,0,0,75))
-    row(learn,72,'Teach name','Review rename',function()
-        if not report or not report.verified or report.source~=source.Text then say('Analyze current source first'); return end
-        for _,item in ipairs(report.items) do if item.bindingId==tonumber(id.Text) then local _,msg=A.teach(profile,item,name.Text); say(msg); return end end
-        say('Unknown binding ID')
-    end,function()
-        if source.Text=='' then return end
-        local r=A.review(source.Text,tonumber(id.Text),name.Text,opts()); say(r.reason)
-        if r.verified and r.canApply then invalidate(); report=r; resultBox.Text=r.output; show('Preview') end
-    end)
-    button(learn,'Reset learned preferences',UDim2.fromOffset(0,184),UDim2.new(1,0,0,32),function() profile=A.newProfile(); invalidate(); say('Learning reset') end)
-    local project=editor(pages.Project,'JSON array of {id, source, imports} (manual source only)',36)
-    local projectResults,projectIndex=nil,0
-    local function showProjectFile(index)
-        local file=projectResults and projectResults[index]; if not file then return end
-        projectIndex=index; checkpoint(); source.Text=file.analysis.source; report=file.analysis; resultBox.Text=A.preview(report); render(); show('Suggestions'); say(file.id..' | '..report.reason)
-    end
-    row(pages.Project,0,'Analyze JSON','Next file',function()
-        if #project.Text>4000000 then say('Project budget exceeded'); return end
-        local success,data=pcall(function() return game:GetService('HttpService'):JSONDecode(project.Text) end)
-        if not success or type(data)~='table' then say('Invalid JSON array'); return end
-        say('Analyzing project; this may take time')
-        local snapshot=project.Text
-        local sourceSnapshot=source.Text
-        local startRevision=revision
-        task.defer(function()
-            local ok,res=pcall(A.analyzeProject,data,profile)
-            if project.Text~=snapshot or source.Text~=sourceSnapshot or revision~=startRevision then return end
-            if ok and #res>0 then projectResults=res; showProjectFile(1) else say(ok and 'Empty project' or tostring(res)) end
-        end)
-    end,function() if projectResults and #projectResults>0 then showProjectFile(projectIndex%#projectResults+1) else say('Analyze a project first') end end)
-    show('Source')
-    return window
+return Analyzer
 end
-return mountRenameWindow
+local automaticNames = (function()
+-- Pure text post-processing. No script handles, bytecode, execution or network.
+local AutomaticNames = {}
+function AutomaticNames.run(source, analyzer, pause, current)
+    if type(source) ~= 'string' or #source == 0 then return source, 'Empty source', 0 end
+    if #source > 1000000 then return source, 'Source exceeds analysis budget', 0 end
+    local job = analyzer.start(source, nil, {large=true,giant=#source>160000,batchSize=2048})
+    while not job.done do
+        if current and not current() then job:cancel(); return source,'Cancelled',0 end
+        local _, result = job:step()
+        if result then
+            if result.verified and result.canApply and type(result.output)=='string' then
+                return result.output, 'Verified names', result.editCount or 0
+            end
+            return source, result.reason or 'No verified changes', 0
+        end
+        if pause then pause() end
+    end
+    return source, 'No verified changes', 0
+end
+return AutomaticNames
 
 end)()
-return mount(Lib, Analyzer)
+local function analyzeDisplaySource(source,pause,current)
+ if not cachedAnalyzer then cachedAnalyzer=loadSIREAnalyzer() end
+ return automaticNames.run(source,cachedAnalyzer,pause,current)
 end
+local CopyBatches = (function()
+-- Exact ranges into the existing Notepad text, never a second source buffer.
+local Batches = {}
+Batches.MAX_BYTES = 12000
+Batches.MAX_LINES = 200
+local function continuation(byte)
+    return byte and byte >= 128 and byte < 192
+end
+function Batches.plan(source, byteLimit, lineLimit)
+    assert(type(source) == 'string', 'Expected source text')
+    byteLimit = math.max(4, math.floor(byteLimit or Batches.MAX_BYTES))
+    lineLimit = math.max(1, math.floor(lineLimit or Batches.MAX_LINES))
+    local ranges, start, line = {}, 1, 1
+    while start <= #source do
+        local ceiling = math.min(#source, start + byteLimit - 1)
+        local segment = string.sub(source,start,ceiling)
+        local lastNewline, count, cursor = nil, 0, 1
+        while cursor <= #segment do
+            local n = string.find(segment, '\n', cursor, true)
+            if not n then break end
+            lastNewline, count, cursor = start+n-1, count + 1, n + 1
+            if count >= lineLimit then break end
+        end
+        local finish = ceiling
+        if count >= lineLimit or (ceiling < #source and lastNewline) then
+            finish = lastNewline
+        elseif ceiling < #source then
+            while finish >= start and continuation(string.byte(source, finish + 1)) do finish -= 1 end
+            if finish>start and string.byte(source,finish)==13 and string.byte(source,finish+1)==10 then finish-=1 end
+            if finish < start then finish = ceiling end -- malformed input fallback
+        end
+        local endsWithNewline = string.byte(source, finish) == 10
+        local endLine = line + count - (endsWithNewline and 1 or 0)
+        ranges[#ranges+1] = {first=start, last=finish, firstLine=line, lastLine=endLine,
+            continued=start > 1 and string.byte(source,start-1) ~= 10,
+            splitLine=finish < #source and not endsWithNewline}
+        start, line = finish + 1, line + count
+    end
+    return ranges
+end
+function Batches.part(source, range)
+    return string.sub(source, range.first, range.last)
+end
+return Batches
 
--- SIRE V6 MANUAL WORKSPACE END
+end)()
+local CopyTabs = (function()
+-- Inline pagination for the existing Copy action. No new source access.
+local CopyTabs = {}
+function CopyTabs.attach(parent, copyButton, codeFrame, copyText, Main)
+    local row = Instance.new('ScrollingFrame', parent)
+    row.Name = 'CopyParts'; row.Position = UDim2.new(0,0,1,-88); row.Size = UDim2.new(1,0,0,36)
+    row.BackgroundColor3 = Color3.fromRGB(32,40,52); row.BorderSizePixel = 0
+    row.ScrollBarThickness = 5; row.ScrollingDirection = Enum.ScrollingDirection.X
+    row.CanvasSize = UDim2.new(); row.AutomaticCanvasSize = Enum.AutomaticSize.X; row.Visible = false
+    local layout = Instance.new('UIListLayout',row); layout.FillDirection = Enum.FillDirection.Horizontal
+    layout.Padding = UDim.new(0,4); layout.SortOrder = Enum.SortOrder.LayoutOrder
+    local snapshot, ranges, selected = nil, {}, 0
+    local function tr(key) return Main.UIText and Main.UIText(key) or key end
+    local function setVisible(show)
+        row.Visible = show
+        codeFrame.Frame.Size = UDim2.new(1,0,1,show and -120 or -84)
+    end
+    local function clear()
+        for _,obj in ipairs(row:GetChildren()) do if obj:IsA('TextButton') then obj:Destroy() end end
+        snapshot, ranges, selected = nil, {}, 0
+        copyButton.Text=tr('Copy to Clipboard')
+        setVisible(false)
+    end
+    local function write(text)
+        local ok, err = pcall(copyText,text)
+        if not ok then warn('[DeX] Copy failed: '..tostring(err)) end
+        return ok
+    end
+    local show
+    show = function(source, copySmall)
+        clear()
+        snapshot, ranges = source, CopyBatches.plan(source)
+        if #ranges <= 1 then
+            if copySmall then
+                if write(source) then copyButton.Text=tr('Copied') else copyButton.Text=tr('Copy failed') end
+            end
+            return
+        end
+        setVisible(true)
+        copyButton.Text=tr('Copy parts')..' ('..#ranges..')'
+        row.CanvasPosition = Vector2.new(0,0)
+        for i,range in ipairs(ranges) do
+            local button=Instance.new('TextButton',row)
+            button.Name='CopyPart'..i; button.LayoutOrder=i; button.Size=UDim2.new(0,145,1,-6)
+            button.BackgroundColor3=Color3.fromRGB(45,58,76); button.BorderSizePixel=0
+            button.TextColor3=Color3.fromRGB(231,240,252); button.Font=Enum.Font.SourceSans
+            button.TextSize=14; button.TextWrapped=true
+            local function label()
+                return tr('Part')..' '..i..'/'..#ranges..' • '..tr('Lines')..' '..range.firstLine..'–'..range.lastLine..((range.continued or range.splitLine) and ' *' or '')
+            end
+            button.Text=label()
+            button.Activated:Connect(function()
+                local current=codeFrame:GetText()
+                if current~=snapshot then
+                    show(current,false)
+                    return
+                end
+                if write(CopyBatches.part(snapshot,range)) then
+                    selected=i
+                    for _,b in ipairs(row:GetChildren()) do
+                        if b:IsA('TextButton') then b.BackgroundColor3=Color3.fromRGB(45,58,76) end
+                    end
+                    button.BackgroundColor3=Color3.fromRGB(37,110,88)
+                    copyButton.Text=tr('Copied part')..' '..selected..'/'..#ranges
+                else copyButton.Text=tr('Copy failed') end
+            end)
+        end
+    end
+    copyButton.Activated:Connect(function() show(codeFrame:GetText(),true) end)
+    return {prepare=function() show(codeFrame:GetText(),false) end, reset=function() clear(); if Main.BindUIText then Main.BindUIText(copyButton,'Copy to Clipboard') else copyButton.Text='Copy to Clipboard' end end,
+        refreshLanguage=function()
+            if row.Visible then
+                for i,r in ipairs(ranges) do
+                    local b=row:FindFirstChild('CopyPart'..i)
+                    if b then b.Text=tr('Part')..' '..i..'/'..#ranges..' • '..tr('Lines')..' '..r.firstLine..'–'..r.lastLine..((r.continued or r.splitLine) and ' *' or '') end
+                end
+                copyButton.Text=selected>0 and (tr('Copied part')..' '..selected..'/'..#ranges) or (tr('Copy parts')..' ('..#ranges..')')
+            end
+        end}
+end
+return CopyTabs
+
+end)()
+
 
 local function main()
 	local ScriptViewer = {}
 	local window, codeFrame
-	local sireWindow
+	local sourceGeneration = 0
+	local statusLabel
+	local copyTabs
 	
 	local execute, clear, dumpbtn
 	
@@ -2900,19 +2881,24 @@ local function main()
 	ScriptViewer.Init = function()
 		window = Lib.Window.new()
 		window:SetTitle("Notepad")
-		window:Resize(500,400)
+		local view = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(800,600)
+		local mobile = service.UserInputService.TouchEnabled
+		window:Resize(mobile and math.min(650, math.floor(view.X * .86)) or 600, mobile and math.min(440, math.floor(view.Y * .72)) or 440)
 		ScriptViewer.Window = window
 
 		codeFrame = Lib.CodeFrame.new()
-		codeFrame.Frame.Position = UDim2.new(0,0,0,20)
-		codeFrame.Frame.Size = UDim2.new(1,0,1,-52)
+		codeFrame.Frame.Position = UDim2.new(0,0,0,32)
+		codeFrame.Frame.Size = UDim2.new(1,0,1,-84)
 		codeFrame.Frame.Parent = window.GuiElems.Content
 		
 		local copy = Instance.new("TextButton",window.GuiElems.Content)
 		copy.BackgroundTransparency = 1
-		copy.Size = UDim2.new(0.33,0,0,20)
+		copy.TextScaled = true
+		local copyLimit = Instance.new("UITextSizeConstraint", copy)
+		copyLimit.MaxTextSize = 15
+		copy.Size = UDim2.new(0.33,0,0,32)
 		copy.Position = UDim2.new(0,0,0,0)
-		copy.Text = "Copy to Clipboard"
+		Main.BindUIText(copy,"Copy to Clipboard")
 		
 		if env.setclipboard then
 			copy.TextColor3 = Color3.new(1,1,1)
@@ -2922,16 +2908,19 @@ local function main()
 			copy.Interactable = false
 		end
 
-		copy.MouseButton1Click:Connect(function()
-			local source = codeFrame:GetText()
-			env.setclipboard(source)
-		end)
+		if env.setclipboard then
+			copyTabs = CopyTabs.attach(window.GuiElems.Content,copy,codeFrame,env.setclipboard,Main)
+		end
+		ScriptViewer.RefreshLanguage = function() if copyTabs then copyTabs.refreshLanguage() end end
 
 		local save = Instance.new("TextButton",window.GuiElems.Content)
 		save.BackgroundTransparency = 1
-		save.Size = UDim2.new(0.33,0,0,20)
+		save.TextScaled = true
+		local saveLimit = Instance.new("UITextSizeConstraint", save)
+		saveLimit.MaxTextSize = 15
+		save.Size = UDim2.new(0.33,0,0,32)
 		save.Position = UDim2.new(0.33,0,0,0)
-		save.Text = "Save to File"
+		Main.BindUIText(save,"Save to File")
 		save.TextColor3 = Color3.new(1,1,1)
 		
 		if env.writefile then
@@ -2952,9 +2941,12 @@ local function main()
 		
 		dumpbtn = Instance.new("TextButton",window.GuiElems.Content)
 		dumpbtn.BackgroundTransparency = 1
+		dumpbtn.TextScaled = true
+		local dumpbtnLimit = Instance.new("UITextSizeConstraint", dumpbtn)
+		dumpbtnLimit.MaxTextSize = 15
 		dumpbtn.Position = UDim2.new(0.7,0,0,0)
-		dumpbtn.Size = UDim2.new(0.3,0,0,20)
-		dumpbtn.Text = "Dump Functions"
+		dumpbtn.Size = UDim2.new(0.3,0,0,32)
+		Main.BindUIText(dumpbtn,"Dump Functions")
 		dumpbtn.TextColor3 = Color3.new(0.5,0.5,0.5)
 		
 		if env.getgc then
@@ -2976,9 +2968,9 @@ local function main()
 		
 		execute = Instance.new("TextButton",window.GuiElems.Content)
 		execute.BackgroundTransparency = 1
-		execute.Size = UDim2.new(1/3,0,0,32)
-		execute.Position = UDim2.new(0,0,1,-32)
-		execute.Text = "Execute"
+		execute.Size = UDim2.new(0.5,0,0,30)
+		execute.Position = UDim2.new(0,0,1,-52)
+		Main.BindUIText(execute,"Execute")
 		execute.TextColor3 = Color3.new(1,1,1)
 		
 		if env.loadstring then
@@ -2996,38 +2988,47 @@ local function main()
 
 		clear = Instance.new("TextButton",window.GuiElems.Content)
 		clear.BackgroundTransparency = 1
-		clear.Size = UDim2.new(1/3,0,0,32)
-		clear.Position = UDim2.new(1/3,0,1,-32)
-		clear.Text = "Clear"
+		clear.Size = UDim2.new(0.5,0,0,30)
+		clear.Position = UDim2.new(0.5,0,1,-52)
+		Main.BindUIText(clear,"Clear")
 		clear.TextColor3 = Color3.new(1,1,1)
 
-		clear.MouseButton1Click:Connect(function()
+		statusLabel = Instance.new("TextLabel", window.GuiElems.Content)
+		statusLabel.Name = "SourceStatus"
+		statusLabel.Size = UDim2.new(1, -12, 0, 22)
+		statusLabel.Position = UDim2.new(0, 6, 1, -22)
+		statusLabel.BackgroundTransparency = 1
+		statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+		statusLabel.TextTruncate = Enum.TextTruncate.AtEnd
+		statusLabel.TextSize = 12
+		statusLabel.TextColor3 = Color3.fromRGB(153, 184, 213)
+		statusLabel.Text = Main.UIText("SIRE ready")
+		clear.Activated:Connect(function()
+			sourceGeneration += 1
+			if copyTabs then copyTabs.reset() end
 			codeFrame:SetText("")
+			statusLabel.Text = Main.UIText("SIRE ready")
 		end)
-
-		-- Independent manually supplied text. Do not pass the current game script.
-		local renameButton = Instance.new("TextButton", window.GuiElems.Content)
-		renameButton.Name = "SIREManualWorkspace"
-		renameButton.BackgroundTransparency = 1
-		renameButton.Position = UDim2.new(2/3,0,1,-32)
-		renameButton.Size = UDim2.new(1/3,0,0,32)
-		renameButton.Text = "Rename"
-		renameButton.TextColor3 = Color3.fromRGB(135,190,255)
-		renameButton.Activated:Connect(function()
-			local ok, message = pcall(function()
-				if not sireWindow then sireWindow = createSIREWindow(Lib) end
-				sireWindow:Show()
-			end)
-			if not ok then warn("SIRE workspace: " .. tostring(message)) end
-		end)
-
+		window.OnDeactivate:Connect(function() sourceGeneration += 1 end)
+		if Main.BindUIText then
+			Main.BindUIText(copy,"Copy to Clipboard")
+			Main.BindUIText(save,"Save to File")
+			Main.BindUIText(dumpbtn,"Dump Functions")
+			Main.BindUIText(execute,"Execute")
+			Main.BindUIText(clear,"Clear")
+		end
 	end
 	
 	ScriptViewer.ViewScript = function(scr)
+		sourceGeneration += 1
+		if copyTabs then copyTabs.reset() end
+		local generation = sourceGeneration
 		local oldtick = tick()
 		local s,source = pcall(env.decompile or function() end,scr)
 
-		if not s or not source then
+		if generation ~= sourceGeneration then return end
+		if not s or type(source) ~= "string" then
+			statusLabel.Text = Main.UIText("Source unavailable")
 			PreviousScr = nil
 			dumpbtn.TextColor3 = Color3.new(0.5,0.5,0.5)
 			source = "-- Unable to view source.\n"
@@ -3045,9 +3046,23 @@ local function main()
 			dumpbtn.TextColor3 = Color3.new(1,1,1)
 
 			local decompiled = source
+			statusLabel.Text = Main.UIText("SIRE: analyzing source...")
+			codeFrame:SetText("-- Analyzing source...")
+			window:Show()
+			local elapsed = tick() - oldtick
+			local ok, renamed, reason, count = pcall(function()
+				return analyzeDisplaySource(decompiled, function() task.wait() end, function() return generation == sourceGeneration end)
+			end)
+			if generation ~= sourceGeneration then return end
+			if ok and type(renamed) == "string" then
+				decompiled = renamed
+				statusLabel.Text = (count or 0) > 0 and ("SIRE: " .. count .. " " .. Main.UIText("verified token edits")) or Main.UIText("SIRE: original preserved")
+			else
+				statusLabel.Text = Main.UIText("SIRE: original preserved")
+			end
 
 			source = "-- Script Path: "..getPath(scr).."\n"
-			source = source .. "-- Took "..tostring(math.floor( (tick() - oldtick) * 100) / 100).."s to decompile.\n"
+			source = source .. "-- Took "..tostring(math.floor( elapsed * 100) / 100).."s to decompile.\n"
 			source = source .. "-- Executor: "..executorName.." ("..executorVersion..")\n\n"
 
 			source = source .. decompiled
@@ -3057,6 +3072,7 @@ local function main()
 		end
 
 		codeFrame:SetText(source)
+		if copyTabs then copyTabs.prepare() end
 		window:Show()
 	end
 

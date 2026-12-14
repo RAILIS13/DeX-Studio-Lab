@@ -33,6 +33,97 @@ end
 
 local function main()
 	local Lib = {}
+	Lib.GestureMode = (function()
+-- Decide once when the movement crosses the threshold; never convert scrolling to drag.
+local Mode={}
+function Mode.choose(previous,elapsed,canDrag)
+    return previous or (canDrag and elapsed>=0.45 and 'drag' or 'scroll')
+end
+return Mode
+
+	end)()
+	Lib.TouchGesture = (function()
+-- Shared input ownership for GUI controls; no game data access.
+local Gesture = {}
+local function inside(gui, position)
+    if not gui or not gui.Visible or not gui.Parent then return false end
+    local p,s=gui.AbsolutePosition,gui.AbsoluteSize
+    return position.X>=p.X and position.Y>=p.Y and position.X<p.X+s.X and position.Y<p.Y+s.Y
+end
+Gesture.inside=inside
+function Gesture.new(threshold)
+    local state={threshold=threshold or 12}
+    function state:begin(input,x,y)
+        if self.owner then return false end
+        self.owner=input; self.x=x; self.y=y; self.moved=false
+        return true
+    end
+    function state:move(input,x,y)
+        if self.owner~=input then return false end
+        local dx,dy=x-self.x,y-self.y
+        if dx*dx+dy*dy>=self.threshold*self.threshold then self.moved=true end
+        return true,self.moved
+    end
+    function state:finish(input,x,y,allowed)
+        if not self:move(input,x,y) then return false end
+        local tap=allowed and not self.moved
+        self.owner=nil
+        return true,tap
+    end
+    function state:cancel() self.owner=nil; self.moved=false end
+    return state
+end
+function Gesture.bind(gui,uis,callbacks)
+    local state=Gesture.new(callbacks.threshold or 12)
+    local connections,active={},{}
+    local context,startTime
+    local function clean()
+        state:cancel()
+        for _,c in ipairs(active) do c:Disconnect() end
+        table.clear(active)
+    end
+    local function cancel()
+        if state.owner then clean(); if callbacks.cancel then callbacks.cancel(context) end end
+    end
+    connections[1]=gui.InputBegan:Connect(function(input)
+        if input.UserInputType~=Enum.UserInputType.Touch or input.UserInputState~=Enum.UserInputState.Begin then return end
+        local pos=input.Position
+        if not inside(gui,pos) or state.owner then return end
+        if callbacks.accept and not callbacks.accept(pos) then return end
+        if not state:begin(input,pos.X,pos.Y) then return end
+        context=callbacks.begin and callbacks.begin(input) or nil
+        startTime=os.clock()
+        active[1]=uis.InputChanged:Connect(function(changed)
+            if changed~=state.owner then return end
+            if changed.UserInputState==Enum.UserInputState.Cancel or not gui.Parent then cancel(); return end
+            local p=changed.Position
+            local owned,moved=state:move(changed,p.X,p.Y)
+            if owned and moved and callbacks.pan then callbacks.pan(p.X-state.x,p.Y-state.y,context,changed,os.clock()-startTime) end
+        end)
+        active[2]=uis.InputEnded:Connect(function(ended)
+            if ended~=state.owner then return end
+            local p=ended.Position
+            local valid=ended.UserInputState~=Enum.UserInputState.Cancel and inside(gui,p)
+            local _,tap=state:finish(ended,p.X,p.Y,valid)
+            clean()
+            if ended.UserInputState==Enum.UserInputState.Cancel then
+                if callbacks.cancel then callbacks.cancel(context) end
+            elseif tap and callbacks.tap then callbacks.tap(ended,context,os.clock()-startTime) end
+        end)
+        active[3]=gui:GetPropertyChangedSignal('Visible'):Connect(function() if not gui.Visible then cancel() end end)
+        active[4]=uis.WindowFocusReleased:Connect(cancel)
+    end)
+    local function disconnect()
+        cancel()
+        for _,c in ipairs(connections) do c:Disconnect() end
+        table.clear(connections)
+    end
+    connections[2]=gui.Destroying:Connect(disconnect)
+    return {Disconnect=disconnect}
+end
+return Gesture
+
+	end)()
 
 	local renderStepped = service.RunService.RenderStepped
 	local signalWait = renderStepped.wait
@@ -470,7 +561,7 @@ local function main()
 
 			local saveButton = Lib.Button.new()
 			local nameLabel = Lib.Label.new()
-			nameLabel.Text = "Name"
+			Main.BindUIText(nameLabel,"Name")
 			nameLabel.Position = UDim2.new(0,30,0,10)
 			nameLabel.Size = UDim2.new(0,40,0,20)
 			win:Add(nameLabel)
@@ -496,7 +587,7 @@ local function main()
 
 			local cancelButton = Lib.Button.new()
 			cancelButton.AnchorPoint = Vector2.new(1,1)
-			cancelButton.Text = "Cancel"
+			Main.BindUIText(cancelButton,"Cancel")
 			cancelButton.Position = UDim2.new(1,-5,1,-5)
 			cancelButton.Size = UDim2.new(0.5,-10,0,20)
 			cancelButton.OnClick:Connect(function()
@@ -504,7 +595,7 @@ local function main()
 			end)
 			win:Add(cancelButton)
 
-			saveButton.Text = "Save"
+			Main.BindUIText(saveButton,"Save")
 			saveButton.AnchorPoint = Vector2.new(0,1)
 			saveButton.Position = UDim2.new(0,5,1,-5)
 			saveButton.Size = UDim2.new(0.5,-5,0,20)
@@ -2598,6 +2689,12 @@ local function main()
 			self.GuiElems.Minimize = guiTopBar.Minimize
 			self.GuiElems.ResizeControls = guiResizeControls
 			self.ContentPane = guiMain.Content
+			if service.UserInputService.TouchEnabled then
+				guiTopBar.BackgroundColor3=Color3.fromRGB(35,44,57)
+				guiMain.Content.BackgroundColor3=Color3.fromRGB(25,31,41)
+				guiTopBar.Title.TextColor3=Color3.fromRGB(231,240,252)
+				guiMain.Content.Line.BackgroundColor3=Color3.fromRGB(62,80,101)
+			end
 			
 			-- dont mind this, im testing what if the frame background is blurry 
 			--blur.new(guiMain.Content, "Rectangle")
@@ -2620,9 +2717,11 @@ local function main()
 
 
 			guiTopBar.InputBegan:Connect(function(input)
-				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				if input.UserInputState == Enum.UserInputState.Begin and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) and Lib.TouchGesture.inside(guiTopBar,input.Position) and not Lib.TouchGesture.inside(guiTopBar.Close,input.Position) and not Lib.TouchGesture.inside(guiTopBar.Minimize,input.Position) and not guiDragging then
+					local owner=input
+					local isTouch=owner.UserInputType==Enum.UserInputType.Touch
 					if self.Draggable then
-						local releaseEvent, mouseEvent
+						local releaseEvent, mouseEvent, focusEvent
 
 						local maxX = sidesGui.AbsoluteSize.X
 						local initX = guiMain.AbsolutePosition.X
@@ -2635,20 +2734,28 @@ local function main()
 						guiDragging = true
 
 						releaseEvent = service.UserInputService.InputEnded:Connect(function(input)
-							if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+							if (isTouch and input==owner) or (not isTouch and input.UserInputType==Enum.UserInputType.MouseButton1) then
 								releaseEvent:Disconnect()
+								if focusEvent then focusEvent:Disconnect() end
 								if mouseEvent then mouseEvent:Disconnect() end
 								guiDragging = false
 								alignIndicator.Parent = nil
-								if alignInsertSide then
+								if alignInsertSide and input.UserInputState ~= Enum.UserInputState.Cancel then
 									local targetSide = (alignInsertSide == "left" and leftSide) or (alignInsertSide == "right" and rightSide)
 									self:AlignTo(targetSide, alignInsertPos)
 								end
 							end
 						end)
 
+						focusEvent = service.UserInputService.WindowFocusReleased:Connect(function()
+							if releaseEvent then releaseEvent:Disconnect() end
+							if mouseEvent then mouseEvent:Disconnect() end
+							if focusEvent then focusEvent:Disconnect() end
+							guiDragging=false
+							alignIndicator.Parent=nil
+						end)
 						mouseEvent = service.UserInputService.InputChanged:Connect(function(input)
-							if (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) and self.Draggable and not self.Closed and ButtonDown then
+							if ((isTouch and input==owner) or (not isTouch and input.UserInputType == Enum.UserInputType.MouseMovement)) and self.Draggable and not self.Closed and (isTouch or ButtonDown) then
 								if self.Aligned then
 									if leftSide.Resizing or rightSide.Resizing then return end
 									local posX, posY = input.Position.X - offX, input.Position.Y - offY
@@ -2660,6 +2767,10 @@ local function main()
 									local inputX, inputY = input.Position.X, input.Position.Y
 									local posX, posY = inputX - offX, inputY - offY
 									if posY < 0 then posY = 0 end
+									if isTouch then
+										posX=math.clamp(posX,0,math.max(0,maxX-guiMain.AbsoluteSize.X))
+										posY=math.clamp(posY,0,math.max(0,sidesGui.AbsoluteSize.Y-20))
+									end
 									guiMain.Position = UDim2.new(0, posX, 0, posY)
 
 									if self.Resizable and self.Alignable then
@@ -3052,6 +3163,14 @@ local function main()
 		funcs.Resize = function(self,sizeX,sizeY)
 			self.SizeX = sizeX or self.SizeX
 			self.SizeY = sizeY or self.SizeY
+			if service.UserInputService.TouchEnabled and not self.Aligned then
+				local camera=workspace.CurrentCamera
+				if camera then
+					local view=camera.ViewportSize
+					self.SizeX=math.min(self.SizeX,math.max(160,view.X-20))
+					self.SizeY=math.min(self.SizeY,math.max(120,view.Y-48))
+				end
+			end
 			self.GuiElems.Main.Size = UDim2.new(0,self.SizeX,0,self.SizeY)
 		end
 
@@ -3059,6 +3178,7 @@ local function main()
 
 		funcs.SetTitle = function(self,title)
 			self.GuiElems.Title.Text = title
+			if Main.BindUIText then Main.BindUIText(self.GuiElems.Title,title) end
 		end
 
 		funcs.SetResizable = function(self,val)
@@ -3503,7 +3623,7 @@ local function main()
 						local item = items[i]
 						local entry = map[item]
 						if entry then
-							if not item.Divider and find(lower(item.Name),searchText,1,true) then
+							if not item.Divider and (find(lower(item.Name),searchText,1,true) or (item.Localize and find(lower(Main.UIText(item.Name)),searchText,1,true))) then
 								results[count] = item
 								count = count + 1
 							else
@@ -3533,6 +3653,7 @@ local function main()
 
 		funcs.Add = function(self,item)
 			local newItem = {
+				Localize = item.Localize,
 				Name = item.Name or "Item",
 				Icon = item.Icon or "",
 				Shortcut = item.Shortcut or "",
@@ -3568,6 +3689,7 @@ local function main()
 
 		funcs.Register = function(self,name,item)
 			self.Registered[name] = {
+				Localize = true,
 				Name = item.Name or "Item",
 				Icon = item.Icon or "",
 				Shortcut = item.Shortcut or "",
@@ -3624,7 +3746,7 @@ local function main()
 						newDivider.Line.Position = UDim2.new(0,item.TextSize,0.5,0)
 						newDivider.Line.Size = UDim2.new(1,-item.TextSize,0,1)
 						newDivider.DividerName.TextColor3 = self.Theme.TextColor
-						newDivider.DividerName.Text = item.Text
+						newDivider.DividerName.Text = Main.UIText(item.Text)
 						newDivider.DividerName.Visible = true
 					end
 					newDivider.Visible = true
@@ -3634,7 +3756,7 @@ local function main()
 					local newEntry = entryFrame:Clone()
 					newEntry.BackgroundColor3 = self.Theme.HighlightColor
 					newEntry.EntryName.TextColor3 = self.Theme.TextColor
-					newEntry.EntryName.Text = item.Name
+					newEntry.EntryName.Text = item.Localize and Main.UIText(item.Name) or item.Name
 					newEntry.Shortcut.Text = item.Shortcut
 					if item.Disabled then
 						newEntry.EntryName.TextColor3 = Color3.new(150/255,150/255,150/255)
@@ -3713,7 +3835,8 @@ local function main()
 			if self.SearchEnabled and self.ClearSearchOnShow then elems.SearchBar.Text = "" end
 			self.GuiElems.List.CanvasPosition = Vector2.new(0,0)
 
-			if not self.Updated then
+			if not self.Updated or self.LastUILanguage ~= Main.GetUILanguage() then
+				self.LastUILanguage = Main.GetUILanguage()
 				self:Refresh()
 			end
 
@@ -4057,8 +4180,20 @@ local function main()
 			local codeFrame = obj.GuiElems.LinesFrame
 			local lines = obj.Lines
 
+			Lib.TouchGesture.bind(codeFrame, service.UserInputService, {
+				begin = function() return {x=obj.ViewX,y=obj.ViewY} end,
+				pan = function(dx,dy,start)
+					obj:ScrollDelta(start.x-obj.ViewX-math.round(dx/math.ceil(obj.FontSize/2)),start.y-obj.ViewY-math.round(dy/obj.FontSize))
+				end,
+				tap = function(input)
+					obj:ResetSelection(true)
+					obj:SetEditing(true,input)
+					obj.FloatCursorX=obj.CursorX
+					obj:Refresh()
+				end
+			})
 			codeFrame.InputBegan:Connect(function(input)
-				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				if input.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputState == Enum.UserInputState.Begin then
 					local fontSizeX,fontSizeY = math.ceil(obj.FontSize/2),obj.FontSize
 
 					local relX = mouse.X - codeFrame.AbsolutePosition.X
@@ -4097,7 +4232,7 @@ local function main()
 					end
 
 					releaseEvent = service.UserInputService.InputEnded:Connect(function(input)
-						if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+						if input.UserInputType == Enum.UserInputType.MouseButton1 then
 							releaseEvent:Disconnect()
 							mouseEvent:Disconnect()
 							scrollEvent:Disconnect()
@@ -4107,7 +4242,7 @@ local function main()
 					end)
 
 					mouseEvent = service.UserInputService.InputChanged:Connect(function(input)
-						if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+						if input.UserInputType == Enum.UserInputType.MouseMovement then
 							local upDelta = mouse.Y - codeFrame.AbsolutePosition.Y
 							local downDelta = mouse.Y - codeFrame.AbsolutePosition.Y - codeFrame.AbsoluteSize.Y
 							local leftDelta = mouse.X - codeFrame.AbsolutePosition.X
@@ -4191,7 +4326,7 @@ local function main()
 
 			elems.ScrollCorner.Parent = frame
 			linesFrame.InputBegan:Connect(function(input)
-				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				if input.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputState == Enum.UserInputState.Begin then
 					obj:SetEditing(true,input)
 				end
 			end)
@@ -7245,8 +7380,41 @@ local function main()
 			if table.find(self.Items,item) then return end
 
 			local cons = {}
-			cons[1] = item.MouseButton1Down:Connect(function(X, Y) self:Trigger(item, 1, X, Y) end)
-			cons[2] = item.MouseButton2Down:Connect(function(X, Y) self:Trigger(item, 2, X, Y) end)
+			cons[1] = item.InputBegan:Connect(function(input)
+				if input.UserInputState ~= Enum.UserInputState.Begin then return end
+				local kind = input.UserInputType
+				if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.MouseButton2 then
+					if Lib.TouchGesture.inside(item,input.Position) and (not self.TouchAccept or self.TouchAccept(item,input.Position)) then
+						self:Trigger(item,kind == Enum.UserInputType.MouseButton1 and 1 or 2,input.Position.X,input.Position.Y)
+					end
+				end
+			end)
+			cons[2] = Lib.TouchGesture.bind(item,service.UserInputService,{
+				accept=function(pos) return not self.TouchAccept or self.TouchAccept(item,pos) end,
+				begin=function() return {identity=self.TouchIdentity and self.TouchIdentity(item),pan=self.TouchPanStart and self.TouchPanStart()} end,
+				pan=function(dx,dy,ctx,input,elapsed)
+					if not ctx.mode then
+						ctx.mode=Lib.GestureMode.choose(ctx.mode,elapsed,self.TouchDragStart~=nil)
+						if ctx.mode=="drag" then
+							ctx.cancelDrag=self.TouchDragStart(item,input,ctx.identity,dx,dy)
+							if not ctx.cancelDrag then ctx.mode="scroll" end
+						end
+					end
+					if ctx.mode=="scroll" and self.TouchPan then self.TouchPan(dx,dy,ctx.pan) end
+				end,
+				cancel=function(ctx) if ctx and ctx.cancelDrag then ctx.cancelDrag() end end,
+				tap=function(input,ctx,duration)
+					if self.TouchAccept and not self.TouchAccept(item,input.Position) then return end
+					if self.TouchIdentity and self.TouchIdentity(item)~=ctx.identity then return end
+					local button=duration>=0.5 and table.find(self.AllowedButtons,2) and 2 or 1
+					if not table.find(self.AllowedButtons,button) then return end
+					if self.LastButton~=button or self.LastItem~=item or self.LastTouchIdentity~=ctx.identity or self.Combo>=self.MaxCombo or tick()-self.ClickId>self.ComboTime then self.Combo=0 end
+					self.LastButton,self.LastItem,self.LastTouchIdentity=button,item,ctx.identity
+					self.Combo+=1; self.ClickId=tick()
+					self.OnDown:Fire(item,self.Combo,button)
+					self.OnRelease:Fire(item,self.Combo,button,Vector2.new(input.Position.X,input.Position.Y))
+				end
+			})
 
 			self.ItemCons[item] = cons
 			self.Items[#self.Items+1] = item

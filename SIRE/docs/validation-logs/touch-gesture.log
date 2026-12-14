@@ -1,0 +1,8 @@
+PASS touch started outside: no capture or tap
+PASS short tap
+PASS swipe returns to original position without selecting
+PASS second finger cannot move or end first
+PASS release outside cancels
+PASS cancel resets ownership
+PASS 1089 displacement combinations
+1095 gesture tests passed

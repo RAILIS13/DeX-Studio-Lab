@@ -6,9 +6,9 @@ bundle=''.join(f'local {name} = (function()\n{read(path)}\nend)()\n' for name,pa
 (root/'dist').mkdir(exist_ok=True)
 (root/'dist'/'SIRE.luau').write_text(bundle+'\nreturn Analyzer\n',encoding='utf-8')
 (root/'tests'/'AnalyzerBundle.lua').write_text(bundle+'\nreturn Analyzer\n',encoding='utf-8')
-addon='local function createSIREWindow(Lib)\n'+bundle+'\nlocal mount = (function()\n'+read('Integration/RenameWindow')+'\nend)()\nreturn mount(Lib, Analyzer)\nend\n'
+addon='local cachedAnalyzer\nlocal function loadSIREAnalyzer()\n'+bundle+'\nreturn Analyzer\nend\nlocal automaticNames = (function()\n'+read('Integration/Viewer/AutomaticNames')+'\nend)()\nlocal function analyzeDisplaySource(source,pause,current)\n if not cachedAnalyzer then cachedAnalyzer=loadSIREAnalyzer() end\n return automaticNames.run(source,cachedAnalyzer,pause,current)\nend\n'
+addon += 'local CopyBatches = (function()\n'+read('Integration/Viewer/CopyBatches')+'\nend)()\nlocal CopyTabs = (function()\n'+read('Integration/Viewer/CopyTabs')+'\nend)()\n'
 (root/'dist'/'ScriptViewerAddon.lua').write_text(addon,encoding='utf-8')
-print('Built SIRE and original-window addon')
-ui=read('Integration/RenameWindow').rsplit('return mountRenameWindow',1)[0]
+print('Built SIRE and inline source presentation adapter')
 tests=root/'tests'
-(tests/'mock-ui.luau').write_text((tests/'mock-ui-prefix.luau').read_text()+'\n'+ui+'\n'+(tests/'mock-ui-suffix.luau').read_text(),encoding='utf-8')
+(tests/'touch-binding.luau').write_text((tests/'touch-binding-prefix.luau').read_text()+read('Integration/Input/TouchGesture')+'\n'+(tests/'touch-binding-suffix.luau').read_text(),encoding='utf-8')

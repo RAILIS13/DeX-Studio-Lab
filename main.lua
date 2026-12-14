@@ -1,3 +1,352 @@
+local MobileStartupCard = (function()
+-- Responsive startup presentation. Existing GUI mount function is supplied by caller.
+local Startup={}
+local changes={"[UI] Original windows retained", "[Input] Owned touch; hold + drag", "[SIRE] Verified inline name recovery", "[Copy] Ordered clipboard batches", "[UI] Expanded EN / PT / ES localization"}
+function Startup.create(mount, initial)
+    local gui=Instance.new('ScreenGui'); gui.Name='DeXStartup'; gui.IgnoreGuiInset=true; gui.ResetOnSpawn=false
+    local card=Instance.new('Frame',gui); card.AnchorPoint=Vector2.new(.5,.5); card.Position=UDim2.fromScale(.5,.5); card.Size=UDim2.new(.9,0,0,218); card.BackgroundColor3=Color3.fromRGB(21,27,36); card.BorderSizePixel=0
+    local limit=Instance.new('UISizeConstraint',card); limit.MaxSize=Vector2.new(430,218)
+    local corner=Instance.new('UICorner',card); corner.CornerRadius=UDim.new(0,12)
+    local stroke=Instance.new('UIStroke',card); stroke.Color=Color3.fromRGB(62,88,115)
+    local function label(y,h,text,size,color)
+        local l=Instance.new('TextLabel',card); l.BackgroundTransparency=1; l.Position=UDim2.new(0,16,0,y); l.Size=UDim2.new(1,-32,0,h); l.Text=text; l.TextSize=size; l.TextColor3=color; l.Font=Enum.Font.Gotham; l.TextXAlignment=Enum.TextXAlignment.Left; l.TextTruncate=Enum.TextTruncate.AtEnd; return l
+    end
+    local light=Color3.fromRGB(233,240,250); local muted=Color3.fromRGB(154,173,196)
+    label(12,27,'DeX Explorer  |  SIRE',21,light)
+    local status=label(43,21,initial,13,light)
+    local track=Instance.new('Frame',card); track.Position=UDim2.new(0,16,0,72); track.Size=UDim2.new(1,-32,0,5); track.BackgroundColor3=Color3.fromRGB(52,66,84); track.BorderSizePixel=0
+    local fill=Instance.new('Frame',track); fill.Size=UDim2.fromScale(0,1); fill.BackgroundColor3=Color3.fromRGB(95,166,255); fill.BorderSizePixel=0
+    local log=label(86,100,table.concat(changes,'\n'),12,muted); log.TextYAlignment=Enum.TextYAlignment.Top; log.TextWrapped=true
+    label(190,20,'Original Dex contributors credited • Mobile update',11,muted)
+    mount(gui)
+    print('[DeX] '..initial); for _,line in ipairs(changes) do print('[DeX] '..line) end
+    local closed=false
+    return {Object=gui,SetProgress=function(text,n) if closed then return end; status.Text=text; fill.Size=UDim2.fromScale(math.clamp(n,0,1),1); print('[DeX] '..text) end,Close=function() if not closed then closed=true; gui:Destroy() end end}
+end
+return Startup
+
+end)()
+local LanguageCatalog = (function()
+return {
+    ["Explorer"] = {PT="Explorador", ES="Explorador"},
+    ["Properties"] = {PT="Propriedades", ES="Propiedades"},
+    ["Notepad"] = {PT="Editor", ES="Editor"},
+    ["Console"] = {PT="Console", ES="Consola"},
+    ["Save Instance"] = {PT="Salvar instância", ES="Guardar instancia"},
+    ["3D Viewer"] = {PT="Visualizador 3D", ES="Visor 3D"},
+    ["3D Preview"] = {PT="Prévia 3D", ES="Vista 3D"},
+    ["Click part to select"] = {PT="Selecionar peça", ES="Seleccionar pieza"},
+    ["Close"] = {PT="Fechar", ES="Cerrar"},
+    ["Copy to Clipboard"] = {PT="Copiar", ES="Copiar"},
+    ["Save to File"] = {PT="Salvar arquivo", ES="Guardar archivo"},
+    ["Dump Functions"] = {PT="Funções", ES="Funciones"},
+    ["Execute"] = {PT="Executar", ES="Ejecutar"},
+    ["Clear"] = {PT="Limpar", ES="Limpiar"},
+    ["Copy parts"] = {PT="Copiar partes", ES="Copiar partes"},
+    ["Copied"] = {PT="Copiado", ES="Copiado"},
+    ["Copy failed"] = {PT="Falha ao copiar", ES="Error al copiar"},
+    ["Copied part"] = {PT="Parte copiada", ES="Parte copiada"},
+    ["Part"] = {PT="Parte", ES="Parte"},
+    ["Lines"] = {PT="Linhas", ES="Líneas"},
+    ["Search"] = {PT="Pesquisar", ES="Buscar"},
+    ["Search workspace"] = {PT="Pesquisar objetos", ES="Buscar objetos"},
+    ["Search properties"] = {PT="Pesquisar propriedades", ES="Buscar propiedades"},
+    ["Cut"] = {PT="Recortar", ES="Cortar"},
+    ["Copy"] = {PT="Copiar", ES="Copiar"},
+    ["Paste Into"] = {PT="Colar dentro", ES="Pegar dentro"},
+    ["Duplicate"] = {PT="Duplicar", ES="Duplicar"},
+    ["Delete"] = {PT="Excluir", ES="Eliminar"},
+    ["Delete Children"] = {PT="Excluir filhos", ES="Eliminar hijos"},
+    ["Rename"] = {PT="Renomear", ES="Renombrar"},
+    ["Group"] = {PT="Agrupar", ES="Agrupar"},
+    ["Ungroup"] = {PT="Desagrupar", ES="Desagrupar"},
+    ["Select Children"] = {PT="Selecionar filhos", ES="Seleccionar hijos"},
+    ["Jump to Parent"] = {PT="Ir ao objeto pai", ES="Ir al objeto padre"},
+    ["Teleport To"] = {PT="Teleportar até", ES="Teletransportar a"},
+    ["Play Tween"] = {PT="Reproduzir interpolação", ES="Reproducir interpolación"},
+    ["Load Animation"] = {PT="Carregar animação", ES="Cargar animación"},
+    ["Stop Animation"] = {PT="Parar animação", ES="Detener animación"},
+    ["Expand All"] = {PT="Expandir tudo", ES="Expandir todo"},
+    ["Collapse All"] = {PT="Recolher tudo", ES="Contraer todo"},
+    ["Clear Search and Jump to"] = {PT="Limpar busca e ir até", ES="Limpiar búsqueda e ir a"},
+    ["Copy Path"] = {PT="Copiar caminho", ES="Copiar ruta"},
+    ["Insert Object"] = {PT="Inserir objeto", ES="Insertar objeto"},
+    ["Call Function"] = {PT="Chamar função", ES="Llamar función"},
+    ["Get Lua References"] = {PT="Referências Lua", ES="Referencias Lua"},
+    ["View Connections"] = {PT="Ver conexões", ES="Ver conexiones"},
+    ["Block From Firing"] = {PT="Bloquear disparo", ES="Bloquear activación"},
+    ["Unblock"] = {PT="Desbloquear", ES="Desbloquear"},
+    ["Copy Roblox API Page URL"] = {PT="Copiar URL da API Roblox", ES="Copiar URL de API Roblox"},
+    ["3D Preview Object"] = {PT="Prévia 3D do objeto", ES="Vista 3D del objeto"},
+    ["View Object (Right click to reset)"] = {PT="Ver objeto (clique direito para redefinir)", ES="Ver objeto (clic derecho para restablecer)"},
+    ["View Script"] = {PT="Ver script", ES="Ver script"},
+    ["Fire TouchTransmitter"] = {PT="Ativar TouchTransmitter", ES="Activar TouchTransmitter"},
+    ["Fire ClickDetector"] = {PT="Ativar ClickDetector", ES="Activar ClickDetector"},
+    ["Fire ProximityPrompt"] = {PT="Ativar ProximityPrompt", ES="Activar ProximityPrompt"},
+    ["Save Script"] = {PT="Salvar script", ES="Guardar script"},
+    ["Save Script Bytecode"] = {PT="Salvar bytecode", ES="Guardar bytecode"},
+    ["Select Character"] = {PT="Selecionar personagem", ES="Seleccionar personaje"},
+    ["View Player"] = {PT="Ver jogador", ES="Ver jugador"},
+    ["Select Local Player"] = {PT="Selecionar jogador local", ES="Seleccionar jugador local"},
+    ["Select All Characters"] = {PT="Selecionar todos os personagens", ES="Seleccionar todos los personajes"},
+    ["Refresh Nil Instances"] = {PT="Atualizar instâncias sem pai", ES="Actualizar instancias sin padre"},
+    ["Hide Nil Instances"] = {PT="Ocultar instâncias sem pai", ES="Ocultar instancias sin padre"},
+    ["Edit"] = {PT="Editar", ES="Editar"},
+    ["Add Attribute"] = {PT="Adicionar atributo", ES="Añadir atributo"},
+    ["Name"] = {PT="Nome", ES="Nombre"},
+    ["Type"] = {PT="Tipo", ES="Tipo"},
+    ["Cancel"] = {PT="Cancelar", ES="Cancelar"},
+    ["Save"] = {PT="Salvar", ES="Guardar"},
+    ["Save As"] = {PT="Salvar como", ES="Guardar como"},
+    ["Color Picker"] = {PT="Seletor de cores", ES="Selector de colores"},
+    ["ColorSequence Editor"] = {PT="Editor de sequência de cores", ES="Editor de secuencia de colores"},
+    ["ColorSequence Color Picker"] = {PT="Seletor de sequência de cores", ES="Selector de secuencia de colores"},
+    ["NumberSequence Editor"] = {PT="Editor de sequência numérica", ES="Editor de secuencia numérica"},
+    ["- Select -"] = {PT="- Selecionar -", ES="- Seleccionar -"},
+    ["Basic Colors"] = {PT="Cores básicas", ES="Colores básicos"},
+    ["Custom Colors (RC = Set)"] = {PT="Cores personalizadas", ES="Colores personalizados"},
+    ["More Colors"] = {PT="Mais cores", ES="Más colores"},
+    ["Red:"] = {PT="Vermelho:", ES="Rojo:"},
+    ["Green:"] = {PT="Verde:", ES="Verde:"},
+    ["Blue:"] = {PT="Azul:", ES="Azul:"},
+    ["Hue:"] = {PT="Matiz:", ES="Tono:"},
+    ["Sat:"] = {PT="Saturação:", ES="Saturación:"},
+    ["Val:"] = {PT="Valor:", ES="Valor:"},
+    ["Color"] = {PT="Cor", ES="Color"},
+    ["Envelope"] = {PT="Envelope", ES="Envolvente"},
+    ["Time"] = {PT="Tempo", ES="Tiempo"},
+    ["Value"] = {PT="Valor", ES="Valor"},
+    ["Reset"] = {PT="Redefinir", ES="Restablecer"},
+    ["Objects"] = {PT="Objetos", ES="Objetos"},
+    ["Window"] = {PT="Janela", ES="Ventana"},
+    ["OK"] = {PT="OK", ES="OK"},
+    ["Stop Viewing"] = {PT="Parar visualização", ES="Detener vista"},
+    ["Exit"] = {PT="Sair", ES="Salir"},
+    ["Refresh"] = {PT="Atualizar", ES="Actualizar"},
+    ["Enable Auto Refresh"] = {PT="Ativar atualização automática", ES="Activar actualización automática"},
+    ["Disable Auto Refresh"] = {PT="Desativar atualização automática", ES="Desactivar actualización automática"},
+    ["Enable Auto Rotate"] = {PT="Ativar rotação automática", ES="Activar rotación automática"},
+    ["Disable Auto Rotate"] = {PT="Desativar rotação automática", ES="Desactivar rotación automática"},
+    ["Lock Camera"] = {PT="Bloquear câmera", ES="Bloquear cámara"},
+    ["Unlock Camera"] = {PT="Desbloquear câmera", ES="Desbloquear cámara"},
+    ["Zoom In"] = {PT="Aproximar", ES="Acercar"},
+    ["Zoom Out"] = {PT="Afastar", ES="Alejar"},
+    ["Failed to view model: No PrimaryPart is found."] = {PT="Falha ao visualizar: PrimaryPart ausente.", ES="No se pudo visualizar: falta PrimaryPart."},
+    ["Save Instance - Error"] = {PT="Salvar instância - erro", ES="Guardar instancia - error"},
+    ["Save Instance - Saving"] = {PT="Salvando instância", ES="Guardando instancia"},
+    ["Save Instance - Saved"] = {PT="Instância salva", ES="Instancia guardada"},
+    ["Decompile Scripts (LocalScript and ModuleScript)"] = {PT="Descompilar scripts (LocalScript e ModuleScript)", ES="Descompilar scripts (LocalScript y ModuleScript)"},
+    ["Decompile Timeout (s)"] = {PT="Tempo limite da descompilação (s)", ES="Tiempo límite de descompilación (s)"},
+    ["Decompiler Max Threads"] = {PT="Máximo de tarefas do descompilador", ES="Máximo de tareas del descompilador"},
+    ["Decompile Ignore"] = {PT="Ignorar na descompilação", ES="Ignorar en descompilación"},
+    ["Save Nil Instances"] = {PT="Salvar instâncias sem pai", ES="Guardar instancias sin padre"},
+    ["Remove Player Characters"] = {PT="Remover personagens dos jogadores", ES="Quitar personajes de jugadores"},
+    ["Save Player Instance"] = {PT="Salvar instância do jogador", ES="Guardar instancia del jugador"},
+    ["Isolate StarterPlayer"] = {PT="Isolar StarterPlayer", ES="Aislar StarterPlayer"},
+    ["Ignore Default Properties"] = {PT="Ignorar propriedades padrão", ES="Ignorar propiedades predeterminadas"},
+    ["Show Status"] = {PT="Exibir estado", ES="Mostrar estado"},
+    ["[Setting: ON]"] = {PT="[Configuração: ON]", ES="[Ajuste: ON]"},
+    ["[Setting: OFF]"] = {PT="[Configuração: OFF]", ES="[Ajuste: OFF]"},
+    ["[SETTING: OFF]"] = {PT="[Configuração: OFF]", ES="[Ajuste: OFF]"},
+    ["Source unavailable"] = {PT="Código indisponível", ES="Código no disponible"},
+    ["SIRE ready"] = {PT="SIRE pronto", ES="SIRE listo"},
+    ["SIRE: analyzing source..."] = {PT="SIRE: analisando código...", ES="SIRE: analizando código..."},
+    ["SIRE: original preserved"] = {PT="SIRE: original preservado", ES="SIRE: original conservado"},
+    ["verified token edits"] = {PT="alterações verificadas", ES="cambios verificados"},
+    ["Attributes"] = {PT="Atributos", ES="Atributos"},
+    ["Appearance"] = {PT="Aparência", ES="Apariencia"},
+    ["Data"] = {PT="Dados", ES="Datos"},
+    ["Behavior"] = {PT="Comportamento", ES="Comportamiento"},
+    ["Transform"] = {PT="Transformação", ES="Transformación"},
+    ["Physics"] = {PT="Física", ES="Física"},
+    ["Collision"] = {PT="Colisão", ES="Colisión"},
+    ["Rendering"] = {PT="Renderização", ES="Renderizado"},
+    ["Animation"] = {PT="Animação", ES="Animación"},
+    ["Localization"] = {PT="Localização", ES="Localización"},
+    ["Camera"] = {PT="Câmera", ES="Cámara"},
+    ["Input"] = {PT="Entrada", ES="Entrada"},
+    ["Text"] = {PT="Texto", ES="Texto"},
+    ["Layout"] = {PT="Layout", ES="Diseño"},
+    ["Image"] = {PT="Imagem", ES="Imagen"},
+    ["Sound"] = {PT="Som", ES="Sonido"},
+    ["Surface"] = {PT="Superfície", ES="Superficie"},
+}
+
+end)()
+local ObjectVocabulary = (function()
+return {
+    ["part"] = {PT="peça", ES="pieza"},
+    ["base"] = {PT="base", ES="base"},
+    ["mesh"] = {PT="malha", ES="malla"},
+    ["union"] = {PT="união", ES="unión"},
+    ["operation"] = {PT="operação", ES="operación"},
+    ["folder"] = {PT="pasta", ES="carpeta"},
+    ["model"] = {PT="modelo", ES="modelo"},
+    ["script"] = {PT="script", ES="script"},
+    ["local"] = {PT="local", ES="local"},
+    ["module"] = {PT="módulo", ES="módulo"},
+    ["screen"] = {PT="tela", ES="pantalla"},
+    ["gui"] = {PT="GUI", ES="GUI"},
+    ["frame"] = {PT="quadro", ES="marco"},
+    ["button"] = {PT="botão", ES="botón"},
+    ["text"] = {PT="texto", ES="texto"},
+    ["label"] = {PT="rótulo", ES="etiqueta"},
+    ["image"] = {PT="imagem", ES="imagen"},
+    ["scrolling"] = {PT="rolagem", ES="desplazamiento"},
+    ["value"] = {PT="valor", ES="valor"},
+    ["string"] = {PT="texto", ES="texto"},
+    ["number"] = {PT="número", ES="número"},
+    ["bool"] = {PT="booleano", ES="booleano"},
+    ["object"] = {PT="objeto", ES="objeto"},
+    ["player"] = {PT="jogador", ES="jugador"},
+    ["character"] = {PT="personagem", ES="personaje"},
+    ["humanoid"] = {PT="humanoide", ES="humanoide"},
+    ["root"] = {PT="raiz", ES="raíz"},
+    ["head"] = {PT="cabeça", ES="cabeza"},
+    ["body"] = {PT="corpo", ES="cuerpo"},
+    ["left"] = {PT="esquerda", ES="izquierda"},
+    ["right"] = {PT="direita", ES="derecha"},
+    ["arm"] = {PT="braço", ES="brazo"},
+    ["leg"] = {PT="perna", ES="pierna"},
+    ["hand"] = {PT="mão", ES="mano"},
+    ["foot"] = {PT="pé", ES="pie"},
+    ["upper"] = {PT="superior", ES="superior"},
+    ["lower"] = {PT="inferior", ES="inferior"},
+    ["torso"] = {PT="torso", ES="torso"},
+    ["camera"] = {PT="câmera", ES="cámara"},
+    ["light"] = {PT="luz", ES="luz"},
+    ["point"] = {PT="ponto", ES="punto"},
+    ["spot"] = {PT="foco", ES="foco"},
+    ["surface"] = {PT="superfície", ES="superficie"},
+    ["sound"] = {PT="som", ES="sonido"},
+    ["effect"] = {PT="efeito", ES="efecto"},
+    ["particle"] = {PT="partícula", ES="partícula"},
+    ["emitter"] = {PT="emissor", ES="emisor"},
+    ["attachment"] = {PT="anexo", ES="accesorio"},
+    ["constraint"] = {PT="restrição", ES="restricción"},
+    ["weld"] = {PT="solda", ES="soldadura"},
+    ["motor"] = {PT="motor", ES="motor"},
+    ["door"] = {PT="porta", ES="puerta"},
+    ["window"] = {PT="janela", ES="ventana"},
+    ["wall"] = {PT="parede", ES="pared"},
+    ["floor"] = {PT="piso", ES="suelo"},
+    ["roof"] = {PT="telhado", ES="techo"},
+    ["house"] = {PT="casa", ES="casa"},
+    ["room"] = {PT="sala", ES="habitación"},
+    ["spawn"] = {PT="nascimento", ES="aparición"},
+    ["location"] = {PT="localização", ES="ubicación"},
+    ["checkpoint"] = {PT="checkpoint", ES="punto de control"},
+    ["inventory"] = {PT="inventário", ES="inventario"},
+    ["weapon"] = {PT="arma", ES="arma"},
+    ["tool"] = {PT="ferramenta", ES="herramienta"},
+    ["shop"] = {PT="loja", ES="tienda"},
+    ["menu"] = {PT="menu", ES="menú"},
+    ["settings"] = {PT="configurações", ES="ajustes"},
+    ["health"] = {PT="saúde", ES="salud"},
+    ["speed"] = {PT="velocidade", ES="velocidad"},
+    ["walk"] = {PT="caminhada", ES="caminar"},
+    ["jump"] = {PT="salto", ES="salto"},
+    ["power"] = {PT="potência", ES="potencia"},
+    ["damage"] = {PT="dano", ES="daño"},
+    ["position"] = {PT="posição", ES="posición"},
+    ["rotation"] = {PT="rotação", ES="rotación"},
+    ["size"] = {PT="tamanho", ES="tamaño"},
+    ["color"] = {PT="cor", ES="color"},
+    ["transparency"] = {PT="transparência", ES="transparencia"},
+    ["anchored"] = {PT="ancorado", ES="anclado"},
+    ["can"] = {PT="pode", ES="puede"},
+    ["collide"] = {PT="colidir", ES="colisionar"},
+    ["collision"] = {PT="colisão", ES="colisión"},
+    ["group"] = {PT="grupo", ES="grupo"},
+    ["visible"] = {PT="visível", ES="visible"},
+    ["active"] = {PT="ativo", ES="activo"},
+    ["enabled"] = {PT="ativado", ES="activado"},
+    ["disabled"] = {PT="desativado", ES="desactivado"},
+    ["parent"] = {PT="pai", ES="padre"},
+    ["name"] = {PT="nome", ES="nombre"},
+    ["class"] = {PT="classe", ES="clase"},
+    ["id"] = {PT="ID", ES="ID"},
+    ["material"] = {PT="material", ES="material"},
+    ["mass"] = {PT="massa", ES="masa"},
+    ["less"] = {PT="menor", ES="menor"},
+    ["cast"] = {PT="projetar", ES="proyectar"},
+    ["shadow"] = {PT="sombra", ES="sombra"},
+    ["reflectance"] = {PT="refletância", ES="reflectancia"},
+    ["orientation"] = {PT="orientação", ES="orientación"},
+    ["velocity"] = {PT="velocidade", ES="velocidad"},
+    ["linear"] = {PT="linear", ES="lineal"},
+    ["angular"] = {PT="angular", ES="angular"},
+    ["assembly"] = {PT="conjunto", ES="conjunto"},
+    ["network"] = {PT="rede", ES="red"},
+    ["owner"] = {PT="proprietário", ES="propietario"},
+    ["attribute"] = {PT="atributo", ES="atributo"},
+    ["controller"] = {PT="controlador", ES="controlador"},
+    ["editor"] = {PT="editor", ES="editor"},
+    ["code"] = {PT="código", ES="código"},
+    ["responsive"] = {PT="responsivo", ES="adaptable"},
+    ["scale"] = {PT="escala", ES="escala"},
+    ["layout"] = {PT="layout", ES="diseño"},
+    ["contain"] = {PT="conteúdo", ES="contenido"},
+    ["lines"] = {PT="linhas", ES="líneas"},
+    ["clear"] = {PT="limpar", ES="limpiar"},
+    ["execute"] = {PT="executar", ES="ejecutar"},
+    ["tab"] = {PT="aba", ES="pestaña"},
+    ["list"] = {PT="lista", ES="lista"},
+    ["main"] = {PT="principal", ES="principal"},
+    ["background"] = {PT="fundo", ES="fondo"},
+    ["border"] = {PT="borda", ES="borde"},
+    ["font"] = {PT="fonte", ES="fuente"},
+    ["alignment"] = {PT="alinhamento", ES="alineación"},
+    ["anchor"] = {PT="âncora", ES="ancla"},
+    ["automatic"] = {PT="automático", ES="automático"},
+    ["reset"] = {PT="redefinir", ES="restablecer"},
+    ["order"] = {PT="ordem", ES="orden"},
+    ["index"] = {PT="índice", ES="índice"},
+    ["priority"] = {PT="prioridade", ES="prioridad"},
+    ["team"] = {PT="equipe", ES="equipo"},
+    ["remote"] = {PT="remoto", ES="remoto"},
+    ["event"] = {PT="evento", ES="evento"},
+    ["function"] = {PT="função", ES="función"},
+    ["animation"] = {PT="animação", ES="animación"},
+    ["track"] = {PT="trilha", ES="pista"},
+    ["terrain"] = {PT="terreno", ES="terreno"},
+    ["water"] = {PT="água", ES="agua"},
+    ["fire"] = {PT="fogo", ES="fuego"},
+    ["smoke"] = {PT="fumaça", ES="humo"},
+    ["beam"] = {PT="feixe", ES="haz"},
+    ["trail"] = {PT="rastro", ES="rastro"},
+}
+
+end)()
+local MobileLanguage = (function()
+-- Label and display-name localization; never mutates actual Instance.Name or API keys.
+local LanguageCatalog=LanguageCatalog or require("./LanguageCatalog")
+local ObjectVocabulary=ObjectVocabulary or require("./ObjectVocabulary")
+local Language={}
+function Language.translate(lang,key)
+    local entry=LanguageCatalog[key]
+    return (entry and entry[lang]) or key
+end
+function Language.has(key) return LanguageCatalog[key]~=nil end
+function Language.next(lang) return lang=='EN' and 'PT' or lang=='PT' and 'ES' or 'EN' end
+function Language.displayName(lang,name,preserve)
+    if preserve or lang=='EN' or type(name)~='string' then return name end
+    if #name>120 or name:find('[^%w_ %-]') then return name end
+    local separated=name:gsub('(%u)(%u%l)','%1 %2'):gsub('(%l)(%u)','%1 %2'):gsub('(%a)(%d)','%1 %2'):gsub('[_%-]',' ')
+    local words,changed={},false
+    for word in separated:gmatch('%S+') do
+        local entry=ObjectVocabulary[word:lower()]
+        if entry and entry[lang] then
+            words[#words+1]=entry[lang]; changed=true
+        elseif word:match('^%d+$') then words[#words+1]=word
+        else return name end -- preserve proper names and unknown identifiers
+    end
+    return changed and table.concat(words,' ') or name
+end
+return Language
+
+end)()
+
 local oldgame = oldgame or game
 
 cloneref = cloneref or function(ref)
@@ -147,6 +496,9 @@ local create = function(data)
 				insts[v[1]][prop] = insts[val[1]]
 			else
 				insts[v[1]][prop] = val
+				if Main and Main.BindUIProperty and type(val)=="string" and (prop=="PlaceholderText" or (prop=="Text" and Main.IsFixedCaption(val))) then
+					Main.BindUIProperty(insts[v[1]],prop,val)
+				end
 			end
 		end
 	end
@@ -169,7 +521,7 @@ Main = (function()
 	Main.Elevated = false
 	Main.AllowDraggableOnMobile = true
 	Main.MissingEnv = {}
-	Main.Version = "2.2"
+	Main.Version = "2.2 + SIRE Mobile 1.3"
 	Main.Mouse = plr:GetMouse()
 	Main.AppControls = {}
 	Main.Apps = Apps
@@ -996,159 +1348,50 @@ Main = (function()
 
 	Main.ShowGui = Main.SecureGui
 
-	Main.CreateIntro = function(initStatus) -- TODO: Must theme and show errors
-		local gui = create({
-			{1,"ScreenGui",{Name="Intro",}},
-			{2,"Frame",{Active=true,BackgroundColor3=Color3.new(0.20392157137394,0.20392157137394,0.20392157137394),BorderSizePixel=0,Name="Main",Parent={1},Position=UDim2.new(0.5,-175,0.5,-100),Size=UDim2.new(0,350,0,200),}},
-			{3,"Frame",{BackgroundColor3=Color3.new(0.17647059261799,0.17647059261799,0.17647059261799),BorderSizePixel=0,ClipsDescendants=true,Name="Holder",Parent={2},Size=UDim2.new(1,0,1,0),}},
-			{4,"UIGradient",{Parent={3},Rotation=30,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1,0),NumberSequenceKeypoint.new(1,1,0),}),}},
-			{5,"TextLabel",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,Font=4,Name="Title",Parent={3},Position=UDim2.new(0,-190,0,15),Size=UDim2.new(0,100,0,50),Text="Dex++",TextColor3=Color3.new(1,1,1),TextSize=50,TextTransparency=1,}},
-			{6,"TextLabel",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,Font=3,Name="Desc",Parent={3},Position=UDim2.new(0,-230,0,60),Size=UDim2.new(0,180,0,25),Text="Ultimate Debugging Suite",TextColor3=Color3.new(1,1,1),TextSize=18,TextTransparency=1,}},
-			{7,"TextLabel",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,Font=3,Name="StatusText",Parent={3},Position=UDim2.new(0,20,0,110),Size=UDim2.new(0,180,0,25),Text="Fetching API",TextColor3=Color3.new(1,1,1),TextSize=14,TextTransparency=1,}},
-			{8,"Frame",{BackgroundColor3=Color3.new(0.20392157137394,0.20392157137394,0.20392157137394),BorderSizePixel=0,Name="ProgressBar",Parent={3},Position=UDim2.new(0,110,0,145),Size=UDim2.new(0,0,0,4),}},
-			{9,"Frame",{BackgroundColor3=Color3.new(0.2392156869173,0.56078433990479,0.86274510622025),BorderSizePixel=0,Name="Bar",Parent={8},Size=UDim2.new(0,0,1,0),}},
-			{10,"ImageLabel",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,Image="rbxassetid://2764171053",ImageColor3=Color3.new(0.17647059261799,0.17647059261799,0.17647059261799),Parent={8},ScaleType=1,Size=UDim2.new(1,0,1,0),SliceCenter=Rect.new(2,2,254,254),}},
-			{11,"TextLabel",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,Font=3,Name="Creator",Parent={2},Position=UDim2.new(1,-110,1,-20),Size=UDim2.new(0,105,0,20),Text="Developed by Chillz.",TextColor3=Color3.new(1,1,1),TextSize=14,TextXAlignment=1,}},
-			{12,"UIGradient",{Parent={11},Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1,0),NumberSequenceKeypoint.new(1,1,0),}),}},
-			{13,"TextLabel",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,Font=3,Name="Version",Parent={2},Position=UDim2.new(1,-110,1,-35),Size=UDim2.new(0,105,0,20),Text=Main.Version,TextColor3=Color3.new(1,1,1),TextSize=14,TextXAlignment=1,}},
-			{14,"UIGradient",{Parent={13},Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1,0),NumberSequenceKeypoint.new(1,1,0),}),}},
-			{15,"ImageLabel",{BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=1,BorderSizePixel=0,Image="rbxassetid://1427967925",Name="Outlines",Parent={2},Position=UDim2.new(0,-5,0,-5),ScaleType=1,Size=UDim2.new(1,10,1,10),SliceCenter=Rect.new(6,6,25,25),TileSize=UDim2.new(0,20,0,20),}},
-			{16,"UIGradient",{Parent={15},Rotation=-30,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1,0),NumberSequenceKeypoint.new(1,1,0),}),}},
-			{17,"UIGradient",{Parent={2},Rotation=-30,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1,0),NumberSequenceKeypoint.new(1,1,0),}),}},
-			{18,"UIDragDetector", {Parent={2}}}
-		})
-		Main.ShowGui(gui)
-		local backGradient = gui.Main.UIGradient
-		local outlinesGradient = gui.Main.Outlines.UIGradient
-		local holderGradient = gui.Main.Holder.UIGradient
-		local titleText = gui.Main.Holder.Title
-		local descText = gui.Main.Holder.Desc
-		local versionText = gui.Main.Version
-		local versionGradient = versionText.UIGradient
-		local creatorText = gui.Main.Creator
-		local creatorGradient = creatorText.UIGradient
-		local statusText = gui.Main.Holder.StatusText
-		local progressBar = gui.Main.Holder.ProgressBar
-		local tweenS = service.TweenService
+	Main.CreateIntro = function(initStatus)
+		return MobileStartupCard.create(Main.ShowGui,initStatus)
+	end
 
-		local renderStepped = service.RunService.RenderStepped
-		local signalWait = renderStepped.wait
-		local fastwait = function(s)
-			if not s then return signalWait(renderStepped) end
-			local start = tick()
-			while tick() - start < s do signalWait(renderStepped) end
-		end
-
-		statusText.Text = initStatus
-
-		local function tweenNumber(n,ti,func)
-			local tweenVal = Instance.new("IntValue")
-			tweenVal.Value = 0
-			tweenVal.Changed:Connect(func)
-			local tween = tweenS:Create(tweenVal,ti,{Value = n})
-			tween:Play()
-			tween.Completed:Connect(function()
-				tweenVal:Destroy()
-			end)
-		end
-
-		local ti = TweenInfo.new(0.4,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
-		tweenNumber(100,ti,function(val)
-			val = val/200
-			local start = NumberSequenceKeypoint.new(0,0)
-			local a1 = NumberSequenceKeypoint.new(val,0)
-			local a2 = NumberSequenceKeypoint.new(math.min(0.5,val+math.min(0.05,val)),1)
-			if a1.Time == a2.Time then a2 = a1 end
-			local b1 = NumberSequenceKeypoint.new(1-val,0)
-			local b2 = NumberSequenceKeypoint.new(math.max(0.5,1-val-math.min(0.05,val)),1)
-			if b1.Time == b2.Time then b2 = b1 end
-			local goal = NumberSequenceKeypoint.new(1,0)
-			backGradient.Transparency = NumberSequence.new({start,a1,a2,b2,b1,goal})
-			outlinesGradient.Transparency = NumberSequence.new({start,a1,a2,b2,b1,goal})
-		end)
-
-		fastwait(0.4)
-
-		tweenNumber(100,ti,function(val)
-			val = val/166.66
-			local start = NumberSequenceKeypoint.new(0,0)
-			local a1 = NumberSequenceKeypoint.new(val,0)
-			local a2 = NumberSequenceKeypoint.new(val+0.01,1)
-			local goal = NumberSequenceKeypoint.new(1,1)
-			holderGradient.Transparency = NumberSequence.new({start,a1,a2,goal})
-		end)
-
-		tweenS:Create(titleText,ti,{Position = UDim2.new(0,60,0,15), TextTransparency = 0}):Play()
-		tweenS:Create(descText,ti,{Position = UDim2.new(0,20,0,60), TextTransparency = 0}):Play()
-
-		local function rightTextTransparency(obj)
-			tweenNumber(100,ti,function(val)
-				val = val/100
-				local a1 = NumberSequenceKeypoint.new(1-val,0)
-				local a2 = NumberSequenceKeypoint.new(math.max(0,1-val-0.01),1)
-				if a1.Time == a2.Time then a2 = a1 end
-				local start = NumberSequenceKeypoint.new(0,a1 == a2 and 0 or 1)
-				local goal = NumberSequenceKeypoint.new(1,0)
-				obj.Transparency = NumberSequence.new({start,a2,a1,goal})
-			end)
-		end
-		rightTextTransparency(versionGradient)
-		rightTextTransparency(creatorGradient)
-
-		fastwait(0.9)
-
-		local progressTI = TweenInfo.new(0.25,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
-
-		tweenS:Create(statusText,progressTI,{Position = UDim2.new(0,20,0,120), TextTransparency = 0}):Play()
-		tweenS:Create(progressBar,progressTI,{Position = UDim2.new(0,60,0,145), Size = UDim2.new(0,100,0,4)}):Play()
-
-		fastwait(0.25)
-
-		local function setProgress(text,n)
-			statusText.Text = text
-			tweenS:Create(progressBar.Bar,progressTI,{Size = UDim2.new(n,0,1,0)}):Play()
-		end
-
-		local function close()
-			tweenS:Create(titleText,progressTI,{TextTransparency = 1}):Play()
-			tweenS:Create(descText,progressTI,{TextTransparency = 1}):Play()
-			tweenS:Create(versionText,progressTI,{TextTransparency = 1}):Play()
-			tweenS:Create(creatorText,progressTI,{TextTransparency = 1}):Play()
-			tweenS:Create(statusText,progressTI,{TextTransparency = 1}):Play()
-			tweenS:Create(progressBar,progressTI,{BackgroundTransparency = 1}):Play()
-			tweenS:Create(progressBar.Bar,progressTI,{BackgroundTransparency = 1}):Play()
-			tweenS:Create(progressBar.ImageLabel,progressTI,{ImageTransparency = 1}):Play()
-
-			tweenNumber(100,TweenInfo.new(0.4,Enum.EasingStyle.Back,Enum.EasingDirection.In),function(val)
-				val = val/250
-				local start = NumberSequenceKeypoint.new(0,0)
-				local a1 = NumberSequenceKeypoint.new(0.6+val,0)
-				local a2 = NumberSequenceKeypoint.new(math.min(1,0.601+val),1)
-				if a1.Time == a2.Time then a2 = a1 end
-				local goal = NumberSequenceKeypoint.new(1,a1 == a2 and 0 or 1)
-				holderGradient.Transparency = NumberSequence.new({start,a1,a2,goal})
-			end)
-
-			fastwait(0.5)
-			gui.Main.BackgroundTransparency = 1
-			outlinesGradient.Rotation = 30
-
-			tweenNumber(100,ti,function(val)
-				val = val/100
-				local start = NumberSequenceKeypoint.new(0,1)
-				local a1 = NumberSequenceKeypoint.new(val,1)
-				local a2 = NumberSequenceKeypoint.new(math.min(1,val+math.min(0.05,val)),0)
-				if a1.Time == a2.Time then a2 = a1 end
-				local goal = NumberSequenceKeypoint.new(1,a1 == a2 and 1 or 0)
-				outlinesGradient.Transparency = NumberSequence.new({start,a1,a2,goal})
-				holderGradient.Transparency = NumberSequence.new({start,a1,a2,goal})
-			end)
-
-			fastwait(0.45)
-			gui:Destroy()
-		end
-
-		return {SetProgress = setProgress, Close = close, Object = gui}
+	local languageBindings = setmetatable({}, {__mode="k"})
+	local function getLanguage()
+		local lang=Settings.UILanguage
+		return (lang=="PT" or lang=="ES") and lang or "EN"
+	end
+	Main.GetUILanguage = getLanguage
+	Main.DisplayPropertyName = function(key)
+		local translated=MobileLanguage.translate(getLanguage(),key)
+		if translated~=key then return translated end
+		return MobileLanguage.displayName(getLanguage(),key,false)
+	end
+	Main.DisplayObjectName = function(obj)
+		local raw=tostring(obj)
+		local ok,root=pcall(function() return obj.Parent==game or obj==game end)
+		return MobileLanguage.displayName(getLanguage(),raw,not ok or root)
+	end
+	Main.UIText = function(key) return MobileLanguage.translate(getLanguage(),key) end
+	Main.BindUIText = function(obj,key)
+		if type(obj)=="table" then obj=obj.Gui end
+		if not obj then return end
+		languageBindings[obj]={key=key,prop="Text"}
+		obj.Text=Main.UIText(key)
+	end
+	local fixedCaptions={ ["Basic Colors"]=true,["Custom Colors (RC = Set)"]=true,["More Colors"]=true,["Red:"]=true,["Green:"]=true,["Blue:"]=true,["Hue:"]=true,["Sat:"]=true,["Val:"]=true,Color=true,Envelope=true,Time=true,Value=true,Reset=true,Delete=true,OK=true, ["Add Attribute"]=true }
+	Main.IsFixedCaption=function(key) return fixedCaptions[key]==true end
+	Main.BindUIProperty = function(obj,prop,key)
+		if not MobileLanguage.has(key) then return end
+		if prop=="Text" and obj:IsA("TextBox") then return end
+		languageBindings[obj]={key=key,prop=prop}
+		obj[prop]=Main.UIText(key)
+	end
+	Main.CycleLanguage = function()
+		local language=MobileLanguage.next(getLanguage())
+		Settings.UILanguage=language
+		for obj,b in pairs(languageBindings) do if obj.Parent then obj[b.prop]=Main.UIText(b.key) end end
+		if Explorer and Explorer.Update then pcall(function() Explorer.Update(); Explorer.Refresh() end) end
+		if Properties and Properties.Update then pcall(function() Properties.Update(); Properties.Refresh() end) end
+		if ScriptViewer and ScriptViewer.RefreshLanguage then ScriptViewer.RefreshLanguage() end
+		if env.writefile then pcall(function() env.writefile("DexSettings.json",Main.ExportSettings()) end) end
+		return language
 	end
 
 	Main.CreateApp = function(data)
@@ -1199,7 +1442,7 @@ Main = (function()
 
 		local ySize = service.TextService:GetTextSize(data.Name,14,Enum.Font.SourceSans,Vector2.new(62,999999)).Y
 		app.Main.Size = UDim2.new(1,0,0,math.clamp(46+ySize,60,74))
-		app.Main.AppName.Text = data.Name
+		Main.BindUIText(app.Main.AppName,data.Name)
 
 		app.Main.InputBegan:Connect(function(input)
 			if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
@@ -1239,7 +1482,7 @@ Main = (function()
 	Main.SetMainGuiOpen = function(val)
 		Main.MainGuiOpen = val
 
-		Main.MainGui.OpenButton.Text = val and "Close" or "Dex++"
+		Main.MainGui.OpenButton.Text = val and Main.UIText("Close") or "Dex++"
 		if val then Main.MainGui.OpenButton.MainFrame.Visible = true end
 		Main.MainGui.OpenButton.MainFrame:TweenSize(val and UDim2.new(0,224,0,200) or UDim2.new(0,0,0,0),Enum.EasingDirection.Out,Enum.EasingStyle.Quad,0.2,true)
 		--Main.MainGui.OpenButton.BackgroundTransparency = val and 0 or (Lib.CheckMouseInGui(Main.MainGui.OpenButton) and 0 or 0.2)
@@ -1317,7 +1560,16 @@ Main = (function()
 		
 		local infoDexIntro, isInfoCD
 		
-		openButton.MainFrame.BottomFrame.Settings.Visible = false -- hide it for now
+		local languageButton = openButton.MainFrame.BottomFrame.Settings
+		languageButton.Visible = true
+		languageButton.Icon.Visible = false
+		languageButton.Size = UDim2.new(0,48,1,0)
+		languageButton.Position = UDim2.new(1,-76,0,0)
+		languageButton.Text = getLanguage()
+		languageButton.Activated:Connect(function()
+			languageButton.Text = Main.CycleLanguage()
+			Main.MainGui.OpenButton.Text = Main.MainGuiOpen and Main.UIText("Close") or "Dex++"
+		end)
 		
 		openButton.MainFrame.BottomFrame.Information.MouseButton1Click:Connect(function()
 			local duration = 1
@@ -1416,7 +1668,7 @@ Main = (function()
 		
 		Main.InitEnv()
 		Main.LoadSettings()
-		
+		if service.UserInputService.TouchEnabled and Settings.Window then Settings.Window.Transparency=0 end
 		Main.SetupFilesystem()
 
 		-- Load Lib
@@ -1468,13 +1720,13 @@ Main = (function()
 		intro.SetProgress("Fetching API",0.35)
 		API = Main.FetchAPI(
 			function()
-				intro.SetProgress("Fetching API, Please Wait.",0.4)
+				intro.SetProgress("Downloading API definitions",0.4)
 			end,
 			function()
-				intro.SetProgress("Fetching API, Please Wait Due To Huge API File To Download.",0.45)
+				intro.SetProgress("Downloading API definitions",0.45)
 			end,
 			function()
-				intro.SetProgress("Fetching API, LOL STILL DOWNlOADING? bad wifi xD",0.475)
+				intro.SetProgress("Still downloading API definitions",0.475)
 			end
 		)
 		Lib.FastWait()

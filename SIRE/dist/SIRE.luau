@@ -82,7 +82,7 @@ local function clean(s)
     return s
 end
 local function generic(v)
-    return v:match('^[vualp]%d+$') or v:match('^var_?%d+$') or v:match('^arg_?%d+$') or v:match('^tmp_?%d+$') or v:match('^local_?%d+$')
+    return v:match('^[vualp]%d+$') or v:match('^[vualp]_[ualp]_%d+$') or v:match('^[vualp]_%d+$') or v:match('^var_?%d+$') or v:match('^arg_?%d+$') or v:match('^tmp_?%d+$') or v:match('^local_?%d+$')
 end
 local function literal(t)
     if t and t.kind=='string' then return t.value:match('^["\']([%w_ ]+)["\']$') end
@@ -285,7 +285,7 @@ function P.parse(source,tokenLimit,step)
     end
     block=function() pushDepth(); while v()~='<eof>' and not stop[v()] do statement() end; popDepth() end
     block(); if pos<=#t then fail('Unexpected block terminator') end
-    return {tokens=t,bindings=bindings,refs=refs,occupied=occupied,assignments=assignments,calls=calls,members=members,functions=functions,loops=loops,scopes=scopes,returns=returns}
+    return {source=source,tokens=t,bindings=bindings,refs=refs,occupied=occupied,assignments=assignments,calls=calls,members=members,functions=functions,loops=loops,scopes=scopes,returns=returns}
 end
 return P
 
@@ -2157,11 +2157,12 @@ local function guess(e,slot)
         if slot and slot>1 then return nil end
         if e.method then
             if e.method=='GetService' and global(e.base)=='game' then return lit(e.args[1]),98,'service literal' end
-            if e.method=='WaitForChild' or e.method=='FindFirstChild' or e.method=='FindFirstChildOfClass' or e.method=='FindFirstChildWhichIsA' then return lit(e.args[1]),92,'child/class literal' end
+            if e.method=='WaitForChild' or e.method=='FindFirstChild' or e.method=='FindFirstChildOfClass' or e.method=='FindFirstChildWhichIsA' then return lit(e.args[1]),100,'child/class literal' end
             if e.method=='GetAttribute' then return lit(e.args[1]),87,'attribute literal' end
             if Knowledge.methods[e.method] then return Knowledge.methods[e.method],85,'method result '..e.method end
         elseif p=='Instance.new' then return lit(e.args[1]),98,'instance class'
         elseif p=='require' then local a=e.args[1]; if a and a.kind=='member' then return a.name..'Module',88,'module member' end
+        elseif p=='string.split' and e.args[2] and e.args[2].kind=='literal' and (e.args[2].token.value=='"\\n"' or e.args[2].token.value=="'\\n'") then return 'lines',98,'newline split'
         elseif Roles.constructors[p] then return Roles.constructors[p],90,'constructor '..p
         elseif Knowledge.calls[p] then return Knowledge.calls[p],85,'call result '..p
         elseif e.base.kind=='member' then
@@ -2170,10 +2171,11 @@ local function guess(e,slot)
             if lib and Knowledge.libraries[lib] and Knowledge.libraries[lib][m] then return Knowledge.libraries[lib][m],85,'library result '..p end
         end
     elseif e.kind=='member' then
+        if path(e)=='script.Parent' then return 'scriptParent',96,'script parent' end
         if path(e)=='workspace.CurrentCamera' then return 'camera',98,'current camera' end
         if Roles.constructors[path(e)] then return Roles.constructors[path(e)],85,'known member' end
         return Roles.memberValues[e.name] or e.name,82,'member value '..e.name
-    elseif e.kind=='unary' and e.op=='#' then return 'itemCount',65,'length result'
+    elseif e.kind=='unary' and e.op=='#' then return 'itemCount',82,'length result'
     elseif e.kind=='table' then return 'items',30,'table literal'
     elseif e.kind=='literal' then
         if e.token.kind=='number' then return 'numberValue',20,'numeric literal' end
@@ -2190,6 +2192,13 @@ function G.collect(model,step,hints)
     local infer=ApiInference.new(model,step)
     local links,fnBindings={},{}
     for _,b in ipairs(model.bindings) do
+        -- Exact same-line function metadata, never a general comment replacement.
+        if b.role=='function' and Rules.generic(b.name) and model.source then
+            local finish=model.source:find('\n',b.token.last+1,true) or (#model.source+1)
+            local tail=model.source:sub(b.token.last+1,finish-1)
+            local declared=tail:match('^%s*%([^()]*%)%s*%-%-%s*name:%s*([%a_][%w_]*)%s*$')
+            if declared then offer(b,declared,98,'explicit function name metadata') end
+        end
         if b.annotation and ApiCatalog.types[b.annotation] then
             local n=Roles.typeRoles[b.annotation] or b.annotation
             -- A type is useful evidence, not a guarantee of semantic role.

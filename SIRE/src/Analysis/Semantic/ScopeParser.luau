@@ -180,6 +180,6 @@ function P.parse(source,tokenLimit,step)
     end
     block=function() pushDepth(); while v()~='<eof>' and not stop[v()] do statement() end; popDepth() end
     block(); if pos<=#t then fail('Unexpected block terminator') end
-    return {tokens=t,bindings=bindings,refs=refs,occupied=occupied,assignments=assignments,calls=calls,members=members,functions=functions,loops=loops,scopes=scopes,returns=returns}
+    return {source=source,tokens=t,bindings=bindings,refs=refs,occupied=occupied,assignments=assignments,calls=calls,members=members,functions=functions,loops=loops,scopes=scopes,returns=returns}
 end
 return P

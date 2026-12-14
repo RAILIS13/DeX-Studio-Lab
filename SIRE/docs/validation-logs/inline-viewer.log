@@ -1,0 +1,17 @@
+local textService = game:GetService("TextService")
+local scriptParent = script.Parent
+local base = scriptParent:WaitForChild("Base")
+local responsiveScale = base:WaitForChild("ResponsiveScale")
+local scrollingCode = base:WaitForChild("ScrollingCode")
+local containCode = scrollingCode:WaitForChild("ContainCode")
+local linesCode = scrollingCode:WaitForChild("LinesCode")
+local clearButton = base.Frame1.ClearButton
+local function updateEditor() -- name: UpdateEditor
+    local text = containCode.Text
+    local lines = string.split(text, "\n")
+    local itemCount = #lines
+    return itemCount
+end
+print(textService,responsiveScale,linesCode,clearButton,updateEditor())
+	Verified names	27
+PASS 3 inline adapter cases + 300 synthetic runtime equivalence cases
